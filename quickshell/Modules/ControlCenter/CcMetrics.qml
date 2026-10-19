@@ -10,7 +10,9 @@ Singleton {
     readonly property int defaultColumns: 8
     readonly property int minimumColumns: 4
     readonly property int osdSheetColumns: 6
-    readonly property real sheetPadding: PopoutMetrics.contentPadding
+    // agartha's compact density (pointer-sized controls) keeps the sizes the fork tuned on 2.0; otherwise upstream's
+    readonly property bool compact: Theme.compactDensity
+    readonly property real sheetPadding: compact ? Theme.spacingS + Theme.spacingXXS : PopoutMetrics.contentPadding
     readonly property real columnWidth: tileHeight
     readonly property real gridStep: 0.5
     property int columnPreview: 0
@@ -54,31 +56,31 @@ Singleton {
 
     readonly property bool dense: Theme.densityLevel < -1
     readonly property real touchTarget: Math.max(Theme.buttonHeightXS + Theme.spacingXS, Theme.minimumTouchTargetSize + Theme.densityStepM)
-    readonly property real tileHeight: baseTileHeight + Theme.densityStepM
+    readonly property real tileHeight: compact ? 36 : baseTileHeight + Theme.densityStepM
     // Dense floors the touch target, so one-row tiles give up padding instead.
-    readonly property real tilePadding: (tileHeight - touchTarget) / 2
+    readonly property real tilePadding: compact ? Theme.spacingXS + Theme.spacingXXS : (tileHeight - touchTarget) / 2
     readonly property real tallTilePadding: dense ? Theme.spacingS : Theme.spacingM
     readonly property real gridRowUnit: tileHeight
     readonly property real expandedTileMinWidth: columnWidth * 3 + gridGap * 2
-    readonly property real sliderRowHeight: touchTarget
-    readonly property real stripTrackHeight: Theme.buttonHeightXS + Theme.densityStepS
-    readonly property real stripHandleHeight: stripTrackHeight + Theme.sliderHandleGap * 2
-    readonly property real gridGap: Math.max(Theme.spacingXS + Theme.spacingXXS, Theme.spacingS + Theme.densityStepXS)
+    readonly property real sliderRowHeight: compact ? tileHeight : touchTarget
+    readonly property real stripTrackHeight: compact ? 12 : Theme.buttonHeightXS + Theme.densityStepS
+    readonly property real stripHandleHeight: stripTrackHeight + (compact ? Theme.spacingXS : Theme.sliderHandleGap) * 2
+    readonly property real gridGap: compact ? Theme.spacingXS + Theme.spacingXXS : Math.max(Theme.spacingXS + Theme.spacingXXS, Theme.spacingS + Theme.densityStepXS)
     // Keeps a half-row tile's icon box at buttonHeightXS at every density.
     readonly property real smallTilePadding: (touchTarget - Theme.buttonHeightXS) / 2
     readonly property real iconScale: SettingsData.controlCenterIconScale
-    readonly property real tileIconSize: (dense ? Theme.iconSizeMedium : Theme.iconSizeLarge) * iconScale
-    readonly property real iconBoxSize: touchTarget * iconScale
+    readonly property real tileIconSize: (compact || dense ? Theme.iconSizeMedium : Theme.iconSizeLarge) * iconScale
+    readonly property real iconBoxSize: (compact ? 24 : touchTarget) * iconScale
     readonly property real tileActiveRadius: Theme.scaledRadius(24, tileHeight / 2)
     readonly property real tallTileRadius: Theme.cornerRadiusXL
     readonly property real iconBoxActiveRadius: Theme.cornerRadiusL
-    readonly property real iconBoxIconSize: (dense ? Theme.iconSizeMedium : Theme.iconSize) * iconScale
+    readonly property real iconBoxIconSize: (compact ? Theme.iconSizeSmall : dense ? Theme.iconSizeMedium : Theme.iconSize) * iconScale
     readonly property real tallMeterThickness: 28
     readonly property real pillMeterThickness: Math.round(18 * iconScale)
-    readonly property real tileTextGap: Theme.spacingM
+    readonly property real tileTextGap: compact ? Theme.spacingS : Theme.spacingM
     // Compact and below shrink rows, so labels drop a font step to fit.
     readonly property bool denseTileText: Theme.densityLevel < 0
-    readonly property real smallRowHeight: Math.min(iconBoxSize, tileHeight)
+    readonly property real smallRowHeight: compact ? 28 : Math.min(iconBoxSize, tileHeight)
     readonly property real trashSwallowScale: 0.6
     // Joined to the sheet, whose own padding separates the buttons from the grid.
     readonly property real editActionsHeight: Theme.iconButtonSize + sheetPadding
@@ -86,10 +88,10 @@ Singleton {
     readonly property real editOverflow: Math.max(PopoutMetrics.editOverflow * 2, editActionsHeight)
     // The island clips its faces, so its actions sit inside the sheet.
     readonly property real islandEditRoom: editActionsHeight + Theme.spacingS
-    readonly property real runningAppsIconSize: Theme.iconSize * iconScale
+    readonly property real runningAppsIconSize: (compact ? Theme.iconSizeMedium : Theme.iconSize) * iconScale
     // The resize corner counts a small tile as this many rows and snaps to the nearer of this and a full row.
     readonly property real smallRowFraction: 0.5
-    readonly property real shapeButtonSize: Theme.iconSize
+    readonly property real shapeButtonSize: compact ? Theme.iconSizeMedium : Theme.iconSize
     readonly property real editChromeButtonSize: Theme.iconSize
     // Mirrors DGridEditChrome.contentInset so the options menu anchor keeps the chrome's bounds while the chrome is unloaded.
     readonly property real editChromeInset: Math.max(Theme.minimumTouchTargetSize, editChromeButtonSize) / 2
@@ -99,19 +101,20 @@ Singleton {
     readonly property real detailTitleSize: Theme.fontSizeLarge
     readonly property real detailMinContentHeight: Theme.listItemTwoLineHeight * 3
     readonly property real headerActionSize: Theme.buttonHeightXS
-    readonly property real headerActionIconSize: Theme.iconSizeMedium
+    readonly property real headerActionIconSize: compact ? Theme.iconSizeSmall : Theme.iconSizeMedium
     readonly property real headerEdgeInset: rowPaddingH - (headerActionSize - headerActionIconSize) / 2
-    readonly property real pageHeaderHeight: Theme.fontSizeXXLarge + Math.max(Theme.spacingM, Theme.spacingM * 2 + Theme.densityStepM)
-    readonly property real pageTitleSize: Theme.fontSizeXXLarge
+    // on the macos scale a page's title is a headline (body size, bold), as in macos's control centre
+    readonly property real pageTitleSize: Theme.macosTypeScale ? Theme.fontSizeMedium : Theme.fontSizeXXLarge
+    readonly property real pageHeaderHeight: (Theme.macosTypeScale ? Theme.fontSizeXLarge : Theme.fontSizeXXLarge) + Math.max(Theme.spacingM, Theme.spacingM * 2 + Theme.densityStepM)
     readonly property real detailHeightList: 350
     readonly property real detailHeightBrightness: 400
     readonly property real detailHeightDefault: 250
     readonly property int transitionDuration: Theme.expressiveDurations.expressiveFastSpatial
     readonly property int fadeDuration: Theme.expressiveDurations.expressiveEffects
 
-    readonly property real rowPaddingH: Theme.spacingL
-    readonly property real rowPaddingV: (rowHeight - Theme.buttonHeightXS) / 2
-    readonly property real rowHeight: Math.max(Theme.buttonHeightXS + Theme.spacingM, Theme.listItemHeight + Theme.densityStepM)
+    readonly property real rowPaddingH: compact ? Theme.spacingS + Theme.spacingXXS : Theme.spacingL
+    readonly property real rowPaddingV: compact ? Theme.spacingXS + Theme.spacingXXS : (rowHeight - Theme.buttonHeightXS) / 2
+    readonly property real rowHeight: compact ? Theme.buttonHeightXS + (Theme.spacingXS + Theme.spacingXXS) * 2 : Math.max(Theme.buttonHeightXS + Theme.spacingM, Theme.listItemHeight + Theme.densityStepM)
     readonly property real detailContentGap: Theme.spacingS
     readonly property real sectionLabelTopGap: Theme.spacingS
     readonly property real sectionLabelBottomGap: Theme.spacingXS
@@ -156,7 +159,7 @@ Singleton {
     readonly property color tileInactiveSubtitle: Theme.surfaceVariantText
     readonly property color tileInactiveIcon: Theme.primary
     readonly property color bareActiveIcon: Theme.primary
-    readonly property real quickBarePadding: Theme.spacingL
+    readonly property real quickBarePadding: compact ? Theme.spacingS + Theme.spacingXXS : Theme.spacingL
     readonly property real quickBareWidth: iconBoxIconSize + quickBarePadding
     readonly property real quickTileGap: Theme.spacingXS
 

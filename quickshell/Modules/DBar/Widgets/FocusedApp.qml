@@ -298,7 +298,8 @@ BasePill {
                         color: root.contentColor
                         anchors.verticalCenter: parent.verticalCenter
                         wrapMode: Text.NoWrap
-                        elide: Text.ElideRight
+                        // title only (compact): a long title is shortened in the middle, keeping its start and its end
+                        elide: compactMode ? Text.ElideMiddle : Text.ElideRight
                         maximumLineCount: 1
                         width: {
                             const sp = contentRow.spacing;

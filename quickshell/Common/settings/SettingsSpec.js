@@ -1064,6 +1064,24 @@ var LOCAL_SPEC = {
     notepadFontSize: {
         def: 14
     },
+    typeScale: {
+        def: "material"
+    },
+    controlCenterPagesInPlace: {
+        def: false
+    },
+    surfaceTint: {
+        def: false
+    },
+    frameSurfacesFromTop: {
+        def: false
+    },
+    frameOnDemand: {
+        def: false
+    },
+    minimalInfo: {
+        def: false
+    },
     notificationSummaryFontSize: {
         def: 0
     },

@@ -5,11 +5,12 @@ import Quickshell
 import qs.Common
 
 Singleton {
-    // Dense floor: the 36px row preview needs the room
-    readonly property real rowHeight: Math.max(Theme.listItemHeight + Theme.densityStepM, Theme.buttonHeightS + Theme.spacingXS)
-    readonly property real rowPadding: Theme.spacingL + Theme.densityStepS
+    // Dense floor: the 36px row preview needs the room. its rows carry two lines, so agartha's compact gives them the
+    // two-line height
+    readonly property real rowHeight: Theme.compactDensity ? Theme.listItemTwoLineHeight : Math.max(Theme.listItemHeight + Theme.densityStepM, Theme.buttonHeightS + Theme.spacingXS)
+    readonly property real rowPadding: Theme.compactDensity ? Theme.spacingL : Theme.spacingL + Theme.densityStepS
     // Never below the hairline gap, so rows never touch
-    readonly property real rowGap: Theme.groupedListGap + Math.max(0, Theme.densityStepXS)
+    readonly property real rowGap: Theme.groupedListGap + (Theme.compactDensity ? 0 : Math.max(0, Theme.densityStepXS))
     readonly property real tileSize: Theme.launcherTileSize
     readonly property real tileGap: Theme.spacingXS
     readonly property real tileLabelHeight: Theme.spacingXL

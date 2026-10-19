@@ -44,7 +44,7 @@ Item {
     readonly property real headerHeight: Math.max(baseIconExtent, (denseText ? Theme.fontSizeMedium + Theme.fontSizeSmall : Theme.fontSizeLarge + Theme.fontSizeMedium) + Theme.spacingS)
     readonly property bool stacked: tall && !expanded && width <= height
     readonly property bool narrow: width < CcMetrics.expandedTileMinWidth
-    readonly property bool denseText: narrow || small || CcMetrics.denseTileText
+    readonly property bool denseText: narrow || small || CcMetrics.denseTileText || Theme.macosTypeScale
     readonly property real labelHeight: titleLabel.implicitHeight + (showSubtitle ? Theme.spacingXXS + subtitleLabel.implicitHeight : 0)
     readonly property real textGap: CcMetrics.tileTextGap
     readonly property bool densePill: CcMetrics.dense && !tall && !expanded
