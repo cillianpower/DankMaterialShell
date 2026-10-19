@@ -10,6 +10,7 @@ import qs.DCommon.Widgets
 import qs.Widgets
 import "./utils/sections.js" as Sections
 import "./utils/widgets.js" as WidgetUtils
+import "../../Common/CcPages.js" as CcPages
 
 FocusScope {
     id: root
@@ -105,6 +106,7 @@ FocusScope {
     Component.onCompleted: {
         WidgetUtils.ensureEditButton();
         syncAudioRef(live);
+        seedParentPage();
     }
     Component.onDestruction: syncAudioRef(false)
     onPlacedWidgetIdsChanged: WidgetUtils.ensureEditButton()
@@ -120,6 +122,12 @@ FocusScope {
     function goBack() {
         if (detailBand.dismissTransient())
             return;
+        if (pageHistory.length > 0) {
+            const parent = pageHistory[pageHistory.length - 1];
+            pageHistory = pageHistory.slice(0, -1);
+            host.expandedSection = parent;
+            return;
+        }
         host.collapseAll();
     }
 
@@ -133,6 +141,7 @@ FocusScope {
 
     function openWidgetPage(widgetData) {
         const section = Sections.sectionFor(widgetData);
+        pageHistory = [];
         if (host.expandedSection === section) {
             goBack();
             return;
@@ -331,6 +340,40 @@ FocusScope {
 
     readonly property bool editMode: host.editMode
 
+    // a page under another (a device's own page under brightness or audio) returns to it: the pages above the shown
+    // one, nearest last. a plugin's page opened straight from the bar starts with the page it sits under.
+    property var pageHistory: []
+
+    Connections {
+        target: root.host
+        function onExpandedSectionChanged() {
+            if ((root.host.expandedSection ?? "") === "") {
+                root.pageHistory = [];
+                return;
+            }
+            root.seedParentPage();
+        }
+    }
+
+    function seedParentPage() {
+        const section = host.expandedSection ?? "";
+        if (section === "" || pageHistory.length > 0)
+            return;
+        const parent = CcPages.parentSection(section, Object.values(PluginService.loadedPlugins), SettingsData.controlCenterWidgets || []);
+        if (parent)
+            pageHistory = [parent];
+    }
+
+    // a page opening a deeper one keeps itself one layer up
+    function descendTo(section) {
+        const current = host.expandedSection ?? "";
+        if (section === current)
+            return;
+        if (current !== "")
+            pageHistory = pageHistory.concat([current]);
+        navigateTo(section);
+    }
+
     onEditModeChanged: {
         if (editMode) {
             host.collapseAll();
@@ -433,6 +476,7 @@ FocusScope {
                 width: parent.width
                 height: Math.max(root.gridHeight, root.heldGridHeight)
                 opacity: CcMetrics.hideCoveredContent ? 1 - root.coveredAmount : 1
+                visible: opacity > 0
 
                 CcTileGrid {
                     id: widgetGrid
@@ -494,6 +538,8 @@ FocusScope {
                     runningToplevels: root.runningToplevels
                     onCodecSelectorRequested: device => root.showCodecSelector(device)
                     onPortSelectorRequested: node => root.showPortSelector(node)
+                    canGoBack: root.pageHistory.length > 0
+                    onNavigateRequested: section => root.descendTo(section)
                     onBackRequested: root.goBack()
                     onCollapseRequested: root.host.collapseAll()
                     onCloseRequested: root.host.close()

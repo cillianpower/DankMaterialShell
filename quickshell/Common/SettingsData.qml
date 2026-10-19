@@ -676,7 +676,6 @@ Singleton {
     property int fontWeight: Font.Normal
     property real fontScale: Spec.SPEC.fontScale.def
     property string typeScale: Spec.SPEC.typeScale.def
-    property bool controlCenterPagesInPlace: Spec.SPEC.controlCenterPagesInPlace.def
     property bool surfaceTint: Spec.SPEC.surfaceTint.def
     // the launcher and the modals both come from the top, when the launcher does
     property bool frameSurfacesFromTop: Spec.SPEC.frameSurfacesFromTop.def

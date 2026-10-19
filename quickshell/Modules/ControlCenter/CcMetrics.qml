@@ -98,7 +98,8 @@ Singleton {
 
     readonly property real detailDialogPadding: Theme.spacingS
     readonly property real detailHeaderHeight: Theme.iconButtonSize
-    readonly property real detailTitleSize: Theme.fontSizeLarge
+    // on the macos scale a page's title is a headline (body size, bold), as in macos's control centre
+    readonly property real detailTitleSize: Theme.macosTypeScale ? Theme.fontSizeMedium : Theme.fontSizeLarge
     readonly property real detailMinContentHeight: Theme.listItemTwoLineHeight * 3
     readonly property real headerActionSize: Theme.buttonHeightXS
     readonly property real headerActionIconSize: compact ? Theme.iconSizeSmall : Theme.iconSizeMedium

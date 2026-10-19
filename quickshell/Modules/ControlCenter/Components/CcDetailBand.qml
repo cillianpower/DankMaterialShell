@@ -6,6 +6,7 @@ import qs.Modules.ControlCenter
 import qs.Modules.ControlCenter.Details
 import qs.DCommon.Widgets
 import "../utils/sections.js" as Sections
+import "../../../Common/CcControls.js" as CcControls
 
 FocusScope {
     id: root
@@ -21,6 +22,8 @@ FocusScope {
     property real maximumHeight: 0
     property real coverage: 0
     property var runningToplevels: []
+    // a page opened from another (a device's own page under brightness or audio): a back chevron returns to it
+    property bool canGoBack: false
 
     signal dismissed
     signal backRequested
@@ -28,6 +31,8 @@ FocusScope {
     signal closeRequested
     signal codecSelectorRequested(var device)
     signal portSelectorRequested(var node)
+    // a page opening a deeper one (a device's own page); Back and Escape come back up
+    signal navigateRequested(string section)
 
     property string shownSection: ""
     readonly property var pageItem: pageLoader.item
@@ -172,15 +177,28 @@ FocusScope {
                 anchors.top: parent.top
                 height: CcMetrics.detailHeaderHeight
 
-                StyledText {
+                DActionButton {
+                    id: backButton
+                    visible: root.canGoBack
                     anchors.left: parent.left
-                    anchors.leftMargin: CcMetrics.rowPaddingH
+                    anchors.verticalCenter: parent.verticalCenter
+                    buttonSize: CcMetrics.headerActionSize
+                    iconName: "chevron_left"
+                    iconSize: CcMetrics.headerActionIconSize
+                    iconColor: Theme.surfaceText
+                    Accessible.name: I18n.tr("Back")
+                    onClicked: root.backRequested()
+                }
+
+                StyledText {
+                    anchors.left: root.canGoBack ? backButton.right : parent.left
+                    anchors.leftMargin: root.canGoBack ? Theme.spacingXS : CcMetrics.rowPaddingH
                     anchors.right: headerSlot.left
                     anchors.rightMargin: Theme.spacingM
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.title
                     font.pixelSize: CcMetrics.detailTitleSize
-                    font.weight: Theme.fontWeightMedium
+                    font.weight: Theme.macosTypeScale ? Font.Bold : Theme.fontWeightMedium
                     color: Theme.surfaceText
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignLeft
@@ -205,7 +223,8 @@ FocusScope {
                     iconSize: CcMetrics.headerActionIconSize
                     iconColor: Theme.surfaceText
                     Accessible.name: I18n.tr("Close")
-                    onClicked: root.backRequested()
+                    // with a page under another, the chevron goes back up and this closes the band
+                    onClicked: root.canGoBack ? root.collapseRequested() : root.backRequested()
                 }
             }
 
@@ -256,6 +275,10 @@ FocusScope {
 
         function onCloseRequested() {
             root.closeRequested();
+        }
+
+        function onNavigateRequested(section) {
+            root.navigateRequested(section);
         }
     }
 
@@ -328,7 +351,8 @@ FocusScope {
     Component {
         id: pluginComponent
         PluginDetailShell {
-            pluginId: root.shownSection.startsWith("plugin_") ? root.shownSection.replace("plugin_", "") : ""
+            pluginId: CcControls.parseSection(root.shownSection).pluginId
+            subPage: CcControls.parseSection(root.shownSection).sub
             builtinInstance: root.shownSection.startsWith("builtin_") ? (root.model?.builtinInstances[root.shownSection] ?? null) : null
         }
     }

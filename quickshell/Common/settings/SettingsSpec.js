@@ -1070,9 +1070,6 @@ var LOCAL_SPEC = {
     typeScale: {
         def: "material"
     },
-    controlCenterPagesInPlace: {
-        def: false
-    },
     surfaceTint: {
         def: false
     },
