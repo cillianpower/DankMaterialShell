@@ -496,6 +496,8 @@ Item {
         controller: controller
         enabled: SettingsData.islandSystemOsdHost(root.screen)?.id === root.barId
         chargingPulseEnabled: root.setting("islandChargingPulse")
+        mediaPlaybackEnabled: root.setting("islandMediaPlaybackOsd")
+        audioOutputEnabled: root.setting("islandAudioOutputOsd")
     }
 
     IslandNotificationSource {

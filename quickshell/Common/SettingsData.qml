@@ -3162,16 +3162,17 @@ Singleton {
         return _islandFeedHost(screen, cfg => !islandSetting(cfg, "islandNotificationPopups"));
     }
 
-    function islandSystemOsdHost(screen) {
-        return _islandFeedHost(screen, cfg => islandSetting(cfg, "islandSystemOsd"));
+    function islandSystemOsdHost(screen, key) {
+        return _islandFeedHost(screen, cfg => islandSetting(cfg, "islandSystemOsd") && (!key || islandSetting(cfg, key)));
     }
 
     function dankIslandHandlesNotifications(screen) {
         return islandNotificationHost(screen) !== null;
     }
 
-    function dankIslandHandlesSystemOsd(screen) {
-        return islandSystemOsdHost(screen) !== null;
+    // key: an OSD the island takes only when its own setting is on too (islandMediaPlaybackOsd, islandAudioOutputOsd)
+    function dankIslandHandlesSystemOsd(screen, key) {
+        return islandSystemOsdHost(screen, key) !== null;
     }
 
     function dankIslandOwnsEdge(screen, edge) {
