@@ -65,8 +65,9 @@ BasePill {
     readonly property real dragOpacity: 0.8
     readonly property real hoverFadeAlpha: 0.7
     readonly property real inactiveLabelAlpha: 0.85
-    readonly property real unfocusedAppAlpha: 0.7
-    readonly property real hoveredAppAlpha: 0.85
+    // under the flat component style, the text levels: secondary at rest, primary on hover
+    readonly property real unfocusedAppAlpha: Theme.flatComponents ? Theme.levelSecondaryAlpha : 0.7
+    readonly property real hoveredAppAlpha: Theme.flatComponents ? 1 : 0.85
     readonly property real cardWindowRatio: 0.45
     readonly property real labelSize: Math.min(Theme.barTextSize(barThickness, barConfig?.fontScale, barConfig?.maximizeWidgetText), Math.floor(widgetThickness * BarMetrics.indicatorLabelRatio))
 
@@ -556,7 +557,7 @@ BasePill {
                 readonly property string occupiedColorMode: effectiveColorMode(root.opt("workspaceOccupiedColorMode"), root.opt("workspaceUnfocusedMonitorOccupiedColorMode"))
                 readonly property color occupiedColor: {
                     if (occupiedColorMode === "none")
-                        return unfocusedColor;
+                        return Theme.flatComponents ? Theme.textSecondary : unfocusedColor;
                     return colorFromMode(occupiedColorMode, unfocusedColor, effectiveCustomColor(root.opt("workspaceOccupiedCustomColor"), root.opt("workspaceUnfocusedMonitorOccupiedCustomColor")), Theme.secondary);
                 }
 
