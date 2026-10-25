@@ -324,6 +324,9 @@ Singleton {
     property bool scrollbarsEnabled: Spec.SPEC.scrollbarsEnabled.def
     onScrollbarsEnabledChanged: saveSettings()
     property int motionEffect: SettingsData.AnimationEffect.Standard
+    // Smooth (springBounce 0) is exactly critically damped (Anims.smoothMotion); off, its springs are 0.85-0.95 of it
+    property bool springSmoothCriticallyDamped: Spec.SPEC.springSmoothCriticallyDamped.def
+    onSpringSmoothCriticallyDampedChanged: saveSettings()
     onMotionEffectChanged: saveSettings()
     property string density: Spec.SPEC.density.def
     property string interfaceStyle: Spec.SPEC.interfaceStyle.def
