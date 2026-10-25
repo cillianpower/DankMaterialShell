@@ -63,8 +63,8 @@ Singleton {
     readonly property real gridRowUnit: tileHeight
     readonly property real expandedTileMinWidth: columnWidth * 3 + gridGap * 2
     readonly property real sliderRowHeight: compact ? tileHeight : touchTarget
-    readonly property real stripTrackHeight: compact ? 12 : Theme.buttonHeightXS + Theme.densityStepS
-    readonly property real stripHandleHeight: stripTrackHeight + (compact ? Theme.spacingXS : Theme.sliderHandleGap) * 2
+    readonly property real stripTrackHeight: Theme.flatComponents ? Theme.sliderTrackHeightS : compact ? 12 : Theme.buttonHeightXS + Theme.densityStepS
+    readonly property real stripHandleHeight: Theme.flatComponents ? Theme.sliderHandleHeightS : stripTrackHeight + (compact ? Theme.spacingXS : Theme.sliderHandleGap) * 2
     readonly property real gridGap: compact ? Theme.spacingXS + Theme.spacingXXS : Math.max(Theme.spacingXS + Theme.spacingXXS, Theme.spacingS + Theme.densityStepXS)
     // Keeps a half-row tile's icon box at buttonHeightXS at every density.
     readonly property real smallTilePadding: (touchTarget - Theme.buttonHeightXS) / 2
