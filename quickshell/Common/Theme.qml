@@ -1261,6 +1261,11 @@ Singleton {
     readonly property real densityStepS: densityLevel * spacingXS
     readonly property real densityStepM: densityLevel * spacingS
     readonly property real densityStepXS: densityLevel * spacingXXS
+    // flat: a pill whatever the radius mode, past the fixed radius's cap
+    function pillRadius(width, height) {
+        return flatComponents ? Math.max(0, Math.min(width, height)) / 2 : fullRadius(width, height);
+    }
+
     readonly property real groupedListGap: spacingXXS
     readonly property real groupedListInnerRadius: innerRadius("xs")
     readonly property real groupedListOuterRadius: cornerRadiusL
