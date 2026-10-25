@@ -34,6 +34,8 @@ FocusScope {
         return listHeight + footer.height + Theme.spacingM;
     }
     readonly property bool blocksTabNavigation: shortcutSheet.opened
+    // as tall as the list of current notifications (and the footer), not the dash's minimum (the island's narrow centre)
+    property bool fitList: false
     activeFocusOnTab: interactive
 
     signal settingsRequested
@@ -158,7 +160,7 @@ FocusScope {
             viewport.contentY = Math.max(0, Math.min(point.y, bottom));
     }
 
-    implicitHeight: DashMetrics.tabMinHeight
+    implicitHeight: fitList && currentTab === 0 ? list.stableContentHeight + footer.height + Theme.spacingM : DashMetrics.tabMinHeight
     enabled: interactive
     LayoutMirroring.enabled: I18n.isRtl
     LayoutMirroring.childrenInherit: true
@@ -224,7 +226,7 @@ FocusScope {
         keyboardController: keyboard
         focusAllowed: root.activeFocus
         transientSurfaceTracker: root.surfaces
-        trackStableContentHeight: root.sizeToContent
+        trackStableContentHeight: root.sizeToContent || root.fitList
     }
 
     Loader {
