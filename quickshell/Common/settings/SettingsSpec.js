@@ -1094,6 +1094,9 @@ var LOCAL_SPEC = {
     typeScale: {
         def: "material"
     },
+    controlCenterSliderChevrons: {
+        def: false
+    },
     surfaceTint: {
         def: false
     },

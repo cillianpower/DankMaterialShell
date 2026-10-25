@@ -690,6 +690,8 @@ Singleton {
     property int fontWeight: Font.Normal
     property real fontScale: Spec.SPEC.fontScale.def
     property string typeScale: Spec.SPEC.typeScale.def
+    // a slider row with a page (brightness, the audio devices) has a chevron at its end that opens it
+    property bool controlCenterSliderChevrons: Spec.SPEC.controlCenterSliderChevrons.def
     property bool surfaceTint: Spec.SPEC.surfaceTint.def
     // the launcher and the modals both come from the top, when the launcher does
     property bool frameSurfacesFromTop: Spec.SPEC.frameSurfacesFromTop.def
