@@ -21,7 +21,7 @@ Item {
     readonly property bool trashShown: editMode && dragging && dragRemovable
     property bool overTrash: false
     property color backgroundColor: CcMetrics.dialogColor
-    property vector4d cornerRadii: Qt.vector4d(Theme.windowRadius, Theme.windowRadius, Theme.windowRadius, Theme.windowRadius)
+    property vector4d cornerRadii: Qt.vector4d(Theme.surfaceRadius, Theme.surfaceRadius, Theme.surfaceRadius, Theme.surfaceRadius)
     property bool joined: false
     property bool above: false
     readonly property real leftRadius: above ? cornerRadii.x : cornerRadii.w

@@ -20,15 +20,15 @@ Item {
     property Component customContent: null
     property real customContentWidth: 0
     property string layerNamespace: "dms:context-menu"
-    property real menuMargin: Theme.spacingS
+    property real menuMargin: Theme.menuPadding
     property real minMenuWidth: Theme.fieldDefaultWidth
     property real itemHeight: DCommon.Style.menuRowHeight
-    property real menuPadding: Theme.spacingXS
+    property real menuPadding: Theme.flatComponents ? Theme.menuPadding : Theme.spacingXS
     property real itemIconSize: DCommon.Style.menuItemIconSize
     property real itemFontSize: Theme.fontSizeSmall
     property real itemPadding: Theme.spacingM
     property real itemSpacing: Theme.spacingM
-    property real itemRadius: Theme.cornerRadiusM
+    property real itemRadius: Theme.flatComponents ? Theme.menuItemRadius : Theme.cornerRadiusM
     property bool keyboardNavigable: false
     property var transientSurfaceTracker: null
     property var targetScreen: null
@@ -255,7 +255,7 @@ Item {
             blurY: root.blurActive ? menuContainer.y + openScaleTransform.origin.y * (1 - menuContainer.openScale) : 0
             blurWidth: root.blurActive ? menuContainer.width * menuContainer.openScale : 0
             blurHeight: root.blurActive ? menuContainer.height * menuContainer.openScale : 0
-            blurRadius: Theme.windowRadius * menuContainer.openScale
+            blurRadius: Theme.menuRadius * menuContainer.openScale
         }
 
         MouseArea {
@@ -317,7 +317,7 @@ Item {
                 width: root.effectiveMenuWidth
                 height: root.effectiveMenuHeight
                 color: Theme.readableSurface
-                radius: Theme.windowRadius
+                radius: Theme.menuRadius
                 border.color: BlurService.borderColor
                 border.width: BlurService.borderWidth
                 opacity: root.openState ? 1 : 0

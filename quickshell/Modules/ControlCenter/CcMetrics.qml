@@ -12,7 +12,8 @@ Singleton {
     readonly property int osdSheetColumns: 6
     // agartha's compact density (pointer-sized controls) keeps the sizes the fork tuned on 2.0; otherwise upstream's
     readonly property bool compact: Theme.compactDensity
-    readonly property real sheetPadding: compact ? Theme.spacingS + Theme.spacingXXS : PopoutMetrics.contentPadding
+    // flat: concentric with the sheet's corners around tiles at the window radius
+    readonly property real sheetPadding: Theme.flatComponents ? Theme.surfaceRadius - Theme.windowRadius : compact ? Theme.spacingS + Theme.spacingXXS : PopoutMetrics.contentPadding
     readonly property real columnWidth: tileHeight
     readonly property real gridStep: 0.5
     property int columnPreview: 0
