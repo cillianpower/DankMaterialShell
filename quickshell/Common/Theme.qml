@@ -1339,6 +1339,7 @@ Singleton {
     readonly property int mediumBreakpoint: 768
     // compact and dense (upstream's density levels below comfortable): controls sized for a pointer, not a finger
     readonly property bool compactDensity: densityLevel < 0
+    readonly property bool flatComponents: typeof SettingsData !== "undefined" && SettingsData.componentStyle === "flat"
     readonly property real iconButtonSize: compactDensity ? 24 : 40
     readonly property real minimumTouchTargetSize: compactDensity ? 28 : 48
     readonly property real listItemHeight: compactDensity ? 32 : 56
