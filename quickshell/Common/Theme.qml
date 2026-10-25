@@ -1282,6 +1282,12 @@ Singleton {
     readonly property real densityStepS: densityLevel * spacingXS
     readonly property real densityStepM: densityLevel * spacingS
     readonly property real densityStepXS: densityLevel * spacingXXS
+    // flat: hover and press lift a control's content (DCommon Style.stateContent); otherwise the base colour
+    readonly property real pressedContentAlpha: DCommon.Style.pressedContentAlpha
+    function stateContent(base, hovered, pressed) {
+        return DCommon.Style.stateContent(base, hovered, pressed);
+    }
+
     // flat: a pill whatever the radius mode, past the fixed radius's cap
     function pillRadius(width, height) {
         return flatComponents ? Math.max(0, Math.min(width, height)) / 2 : fullRadius(width, height);
