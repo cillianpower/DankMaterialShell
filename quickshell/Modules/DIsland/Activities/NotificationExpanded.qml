@@ -133,6 +133,7 @@ Item {
                 height: parent.height
                 radius: Theme.fullRadius(width, height)
                 text: root.notificationModel.actionLabel
+                primaryAction: true
                 buttonHeight: parent.height
                 horizontalPadding: Theme.spacingL
                 onClicked: root.notificationModel.activate()
