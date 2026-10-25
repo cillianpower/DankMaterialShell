@@ -143,10 +143,10 @@ Item {
                         id: cell
 
                         required property int index
-                        // in a row (the bar), figures are proportional: tabular ones leave a lone 1 in a digit-wide box
+                        // clockProportionalFigures, in a row (the bar): tabular figures leave a lone 1 in a digit-wide box
                         // ("1 1:4 1"). the slot is the time with every digit its widest, and the time sits at its start,
                         // so the hours stay put and only its end moves a pixel as the seconds tick
-                        readonly property bool proportional: !root.vertical
+                        readonly property bool proportional: !root.vertical && SettingsData.clockProportionalFigures
                         readonly property string lineText: line.cells[index] ?? ""
                         text: proportional && stack.detached ? lineText.replace(/\d/g, widestDigit) : lineText
                         reserveText: proportional ? lineText.replace(/\d/g, "0") : ""
