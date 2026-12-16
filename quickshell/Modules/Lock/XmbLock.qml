@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Shapes
 import Quickshell
 import Quickshell.Services.Mpris
 import qs.Common
@@ -12,8 +11,8 @@ import "Widgets"
 
 // lockScreenStyle "xmb": agartha's lock screen (agartha's spec/desktop.md, the lock screen; agartha-concept's desktop,
 // 2026-12-10, "should use the xmb clock at the very least, perhaps with a cool media player UI"). the wallpaper as a
-// slowly moving braille dither; the clock as a tab out of the right edge, flared into it, and under it, while
-// something plays, the player; on the left a column in the xmb's manner (the user and the password, the media,
+// slowly moving braille dither, faded into from the wallpaper on locking and back out of it on unlocking; the clock on
+// the right and under it, while something plays, the player, without shapes of their own; on the left a column in the xmb's manner (the user and the password, the media,
 // suspend, reboot, power off), walked with the arrows, the lit item glowing with its hint open, the focus gliding on
 // the small spring. the password is lockAuth's own widget, so pam, fingerprints and security keys work as they do in
 // the widget lock. typing from anywhere in the column goes back to the password. reboot and power off ask for a
@@ -22,12 +21,9 @@ FocusScope {
     id: root
 
     required property Item lockHost   // LockScreenContent
-    required property Item ground     // the wallpaper as the lock draws it
 
     // the lock is dark whatever the mode: the dither's ground is the wallpaper at a tenth
     readonly property color ink: "#e4e2e3"
-    readonly property real flare: 10
-    readonly property real tabRadius: 10
     readonly property real rowHeight: 40
     readonly property real hintHeight: 16
     readonly property real fieldHeight: 44
@@ -126,142 +122,134 @@ FocusScope {
         return Math.max(0, Math.min(1, 1 - Math.abs(index - focusMotion.value)));
     }
 
-    // ---- the ground: the wallpaper as a braille dither ----
+    // ---- the ground: the wallpaper, then the wallpaper as a braille dither ----
+    // the desktop's own wallpaper (not the lock's), as the desktop draws it, so the lock begins as the screen was and
+    // dithers out of it, and unlocking fades back to it
+    readonly property string wallpaperPath: SessionData.getMonitorWallpaperImage(lockHost.screenName) ?? ""
+    readonly property bool wallpaperIsColour: wallpaperPath.startsWith("#")
+    readonly property real screenScale: CompositorService.getScreenScale(Quickshell.screens.find(s => s.name === lockHost.screenName) ?? null)
+
+    Item {
+        id: wallpaper
+        anchors.fill: parent
+        Rectangle {
+            anchors.fill: parent
+            color: root.wallpaperIsColour ? root.wallpaperPath : "black"
+        }
+        // decoded at once, not in the background: the lock opens on it, and a frame of black between the desktop and
+        // the lock is the flash the fade is there to avoid
+        Image {
+            id: wallImage
+            anchors.fill: parent
+            visible: !root.wallpaperIsColour && root.wallpaperPath !== ""
+            source: visible ? "file://" + root.wallpaperPath.split("/").map(encodeURIComponent).join("/") : ""
+            sourceSize: Qt.size(Math.round(root.width * root.screenScale), Math.round(root.height * root.screenScale))
+            fillMode: Theme.getFillMode(SessionData.getMonitorWallpaperFillMode(root.lockHost.screenName))
+            asynchronous: false
+            cache: true
+        }
+    }
+
     ShaderEffect {
         id: dither
         anchors.fill: parent
         property var source: ShaderEffectSource {
-            sourceItem: root.ground
+            sourceItem: wallpaper
             hideSource: true
             live: true
         }
         property real widthPx: width
         property real heightPx: height
         property real t: 0
+        // 0 the wallpaper as it is, 1 the dither
+        property real amount: Math.max(0, Math.min(1, fadeMotion.value))
         fragmentShader: Qt.resolvedUrl("../../Shaders/qsb/braille_dither.frag.qsb")
     }
 
-    // ambient, so on the clock and not every frame: thirty a second is smooth for a swell this slow
+    // ambient, so on the clock and not every frame: thirty a second is smooth for a swell this slow. the wall clock's
+    // seconds within the hour, as the braille screensaver counts them, so the swell carries on from it unbroken
     Timer {
         interval: 33
         repeat: true
+        triggeredOnStart: true
         running: root.visible && !IdleService.monitorsOff
-        property real started: Date.now()
-        onTriggered: dither.t = (Date.now() - started) / 1000
+        onTriggered: dither.t = (Date.now() % 3600000) / 1000
     }
 
-    // ---- the tabs out of the right edge: the shell's glass over the dither, blurred ----
-    component EdgeTab: Item {
-        id: tab
-        default property alias content: body.data
-        property real shown: 1
-        readonly property real outside: (1 - Math.max(0, Math.min(1, shown))) * (width + 2 * root.flare)
-        x: root.width - width + outside
+    // locking fades the wallpaper into the dither (about a second and a half), unlocking back out of it (quicker, as
+    // someone is waiting): springs critically damped, so nothing overshoots into a flash
+    property bool unlockingFade: false
+    // the fade into the dither starts once the wallpaper is there to fade from
+    readonly property bool groundReady: !wallImage.visible || wallImage.status === Image.Ready || wallImage.status === Image.Error
+    property bool fadePending: false
+    function fadeIn() {
+        // from the braille screensaver the screen is already the dither: carry on from it
+        if (IdleService.lockFromDither) {
+            fadePending = false;
+            fadeMotion.snapTo(1);
+            return;
+        }
+        fadeMotion.snapTo(0);
+        fadePending = true;
+        if (groundReady) {
+            fadePending = false;
+            fadeMotion.retarget(1);
+        }
+    }
+    onGroundReadyChanged: {
+        if (groundReady && fadePending) {
+            fadePending = false;
+            fadeMotion.retarget(1);
+        }
+    }
+    SpringMotion {
+        id: fadeMotion
+        stiffness: root.unlockingFade ? 36 : 7
+        damping: 2 * Math.sqrt(stiffness)
+        mass: 1
+        Component.onCompleted: root.fadeIn()
+    }
 
-        ShaderEffectSource {
-            id: behind
-            sourceItem: dither
-            sourceRect: Qt.rect(tab.x, tab.y, tab.width, tab.height)
-            live: true
-            visible: false
+    // each lock starts from the wallpaper as the desktop showed it
+    function playLock() {
+        unlockTimer.stop();
+        _afterFade = null;
+        unlockingFade = false;
+        fadeIn();
+        showMotion.snapTo(0);
+        showMotion.retarget(1);
+        moveFocus(0);
+    }
+
+    // the unlock waits for the fade back to the wallpaper, then lets go
+    property var _afterFade: null
+    function playUnlock(done) {
+        _afterFade = done;
+        unlockingFade = true;
+        IdleService.lockFromDither = false;
+        fadeMotion.retarget(0);
+        showMotion.retarget(0);
+        unlockTimer.restart();
+    }
+    Timer {
+        id: unlockTimer
+        interval: 750
+        onTriggered: {
+            const done = root._afterFade;
+            root._afterFade = null;
+            if (done)
+                done();
         }
-        Item {
-            id: tabMask
-            anchors.fill: parent
-            visible: false
-            layer.enabled: true
-            Rectangle {
-                anchors.fill: parent
-                anchors.rightMargin: -2 * root.tabRadius
-                radius: root.tabRadius
-                color: "white"
-            }
-        }
-        MultiEffect {
-            anchors.fill: parent
-            source: behind
-            autoPaddingEnabled: false
-            blurEnabled: true
-            blur: 1
-            blurMax: 48
-            maskEnabled: true
-            maskSource: tabMask
-        }
-        Rectangle {
-            id: body
-            anchors.fill: parent
-            anchors.rightMargin: -2 * root.tabRadius
-            radius: root.tabRadius
-            border.width: 0.5
-            border.color: Qt.rgba(1, 1, 1, 0.14)
-            gradient: Gradient {
-                GradientStop {
-                    position: 0
-                    color: Qt.rgba(0.2, 0.2, 0.22, 0.62)
-                }
-                GradientStop {
-                    position: 1
-                    color: Qt.rgba(0.11, 0.11, 0.125, 0.6)
-                }
-            }
-        }
-        // the flare: concave corners where the tab meets the edge, above and below
-        Shape {
-            x: tab.width - root.flare
-            y: -root.flare
-            width: root.flare
-            height: root.flare
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeWidth: -1
-                fillColor: Qt.rgba(0.2, 0.2, 0.22, 0.62)
-                startX: root.flare
-                startY: 0
-                PathLine {
-                    x: root.flare
-                    y: root.flare
-                }
-                PathLine {
-                    x: 0
-                    y: root.flare
-                }
-                PathArc {
-                    x: root.flare
-                    y: 0
-                    radiusX: root.flare
-                    radiusY: root.flare
-                    direction: PathArc.Counterclockwise
-                }
-            }
-        }
-        Shape {
-            x: tab.width - root.flare
-            y: tab.height
-            width: root.flare
-            height: root.flare
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeWidth: -1
-                fillColor: Qt.rgba(0.11, 0.11, 0.125, 0.6)
-                startX: root.flare
-                startY: root.flare
-                PathLine {
-                    x: root.flare
-                    y: 0
-                }
-                PathLine {
-                    x: 0
-                    y: 0
-                }
-                PathArc {
-                    x: root.flare
-                    y: root.flare
-                    radiusX: root.flare
-                    radiusY: root.flare
-                    direction: PathArc.Clockwise
-                }
-            }
-        }
+    }
+
+    // what lies over the dither reads on a soft dark ground
+    component Legible: MultiEffect {
+        shadowEnabled: true
+        shadowColor: "black"
+        shadowBlur: 0.8
+        shadowOpacity: 0.85
+        shadowHorizontalOffset: 0
+        shadowVerticalOffset: 0
     }
 
     SystemClock {
@@ -269,36 +257,36 @@ FocusScope {
         precision: SystemClock.Minutes
     }
 
-    // the xmb's clock: day/month before the time, the weekday short and secondary, the time light
-    EdgeTab {
-        id: clockTab
+    // the right side, without a shape of its own (no notch to borrow one from): the xmb's clock, the day/month before
+    // the time, the weekday short and secondary, the time light; under it, while something has a track, the player.
+    // both come in from the right edge
+    readonly property real rightMargin: 56
+    readonly property real slide: (1 - Math.max(0, Math.min(1, showMotion.value))) * 80
+
+    Row {
+        id: clockRow
+        x: root.width - root.rightMargin - width + root.slide
         y: 64
-        width: clockRow.implicitWidth
         height: 52
-        shown: showMotion.value
+        spacing: 14
+        opacity: Math.max(0, Math.min(1, showMotion.value))
+        layer.enabled: true
+        layer.effect: Legible {}
 
-        Row {
-            id: clockRow
+        StyledText {
             anchors.verticalCenter: parent.verticalCenter
-            leftPadding: 22
-            rightPadding: 28
-            spacing: 14
-
-            StyledText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: clock.date.toLocaleDateString(I18n.locale(), "ddd").toLowerCase() + " " + clock.date.getDate() + "/" + (clock.date.getMonth() + 1)
-                font.pixelSize: 13
-                font.features: ({ "tnum": 1 })
-                color: Qt.alpha(root.ink, 0.7)
-            }
-            StyledText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: clock.date.toLocaleTimeString(I18n.locale(), SettingsData.use24HourClock ? "HH:mm" : "h:mm")
-                font.pixelSize: 30
-                font.weight: Font.Light
-                font.features: ({ "tnum": 1 })
-                color: root.ink
-            }
+            text: clock.date.toLocaleDateString(I18n.locale(), "ddd").toLowerCase() + " " + clock.date.getDate() + "/" + (clock.date.getMonth() + 1)
+            font.pixelSize: 13
+            font.features: ({ "tnum": 1 })
+            color: Qt.alpha(root.ink, 0.7)
+        }
+        StyledText {
+            anchors.verticalCenter: parent.verticalCenter
+            text: clock.date.toLocaleTimeString(I18n.locale(), SettingsData.use24HourClock ? "HH:mm" : "h:mm")
+            font.pixelSize: 30
+            font.weight: Font.Light
+            font.features: ({ "tnum": 1 })
+            color: root.ink
         }
     }
 
@@ -345,25 +333,27 @@ FocusScope {
         onTriggered: root.coverT += 0.12
     }
 
-    EdgeTab {
-        id: playerTab
+    Item {
+        id: playerBox
         visible: root.hasTrack
+        width: 380
+        height: playerColumn.implicitHeight
+        x: root.width - root.rightMargin - width + root.slide * 1.3
         y: 140
-        width: 300
-        height: playerColumn.implicitHeight + 30
-        shown: Math.max(0, Math.min(1, showMotion.value * 1.15 - 0.15))
+        opacity: Math.max(0, Math.min(1, showMotion.value * 1.15 - 0.15))
+        layer.enabled: true
+        layer.effect: Legible {}
 
         Column {
             id: playerColumn
-            x: 20
-            y: 16
-            width: parent.width - 40 - 2 * root.tabRadius
-            spacing: 12
+            width: parent.width
+            spacing: 14
 
             Text {
                 width: parent.width
                 height: 75
                 clip: true
+                horizontalAlignment: Text.AlignRight
                 text: root.brailleField(root.seedOf(root.meta?.trackTitle ?? ""), 30, 5, root.coverT)
                 font.pixelSize: 15
                 lineHeight: 15
@@ -373,12 +363,14 @@ FocusScope {
 
             Row {
                 width: parent.width
-                spacing: 12
+                spacing: 16
+                layoutDirection: Qt.RightToLeft
 
+                // the album art, large: the player's picture
                 Rectangle {
-                    width: 44
-                    height: 44
-                    radius: 10
+                    width: 128
+                    height: 128
+                    radius: Theme.windowRadius
                     color: "#222222"
                     clip: true
                     Image {
@@ -386,14 +378,17 @@ FocusScope {
                         source: root.meta?.trackArtUrl ?? ""
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
-                        sourceSize: Qt.size(88, 88)
+                        sourceSize: Qt.size(256, 256)
                     }
                 }
+
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 56
+                    width: parent.width - 128 - 16
+                    spacing: 2
                     StyledText {
                         width: parent.width
+                        horizontalAlignment: Text.AlignRight
                         text: root.meta?.trackTitle ?? ""
                         font.pixelSize: 17
                         elide: Text.ElideRight
@@ -401,41 +396,46 @@ FocusScope {
                     }
                     StyledText {
                         width: parent.width
+                        horizontalAlignment: Text.AlignRight
                         text: root.meta?.trackArtist ?? ""
                         font.pixelSize: 12
                         elide: Text.ElideRight
                         color: Qt.alpha(root.ink, 0.6)
                     }
-                }
-            }
-
-            Row {
-                x: -6
-                spacing: 6
-                Repeater {
-                    model: [
-                        { icon: "skip_previous", act: "previous" },
-                        { icon: root.playing ? "pause" : "play_arrow", act: "toggle" },
-                        { icon: "skip_next", act: "next" }
-                    ]
-                    Rectangle {
-                        id: transportButton
-                        required property var modelData
-                        width: 30
-                        height: 30
-                        radius: 15
-                        color: transportArea.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
-                        DIcon {
-                            anchors.centerIn: parent
-                            name: transportButton.modelData.icon
-                            size: 16
-                            color: root.ink
-                        }
-                        MouseArea {
-                            id: transportArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onClicked: root.transport(transportButton.modelData.act)
+                    Item {
+                        width: 1
+                        height: 8
+                    }
+                    Row {
+                        anchors.right: parent.right
+                        anchors.rightMargin: -6
+                        spacing: 6
+                        Repeater {
+                            model: [
+                                { icon: "skip_previous", act: "previous" },
+                                { icon: root.playing ? "pause" : "play_arrow", act: "toggle" },
+                                { icon: "skip_next", act: "next" }
+                            ]
+                            Rectangle {
+                                id: transportButton
+                                required property var modelData
+                                width: 30
+                                height: 30
+                                radius: 15
+                                color: transportArea.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                                DIcon {
+                                    anchors.centerIn: parent
+                                    name: transportButton.modelData.icon
+                                    size: 16
+                                    color: root.ink
+                                }
+                                MouseArea {
+                                    id: transportArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: root.transport(transportButton.modelData.act)
+                                }
+                            }
                         }
                     }
                 }

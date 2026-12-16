@@ -65,6 +65,10 @@ Singleton {
     property var lockComponent: null
     property bool monitorsOff: false
     property bool isShellLocked: false
+    // set by a screensaver that was drawing the wallpaper as the braille dither when it asked for the lock (agartha's
+    // dms-screensaver, its braille saver): the xmb lock opens on the dither rather than fading into it again. cleared
+    // when the lock fades out
+    property bool lockFromDither: false
     property bool isSessionLockSecure: false
     property bool lockPowerOffRequested: false
     property bool sleepBlocked: false

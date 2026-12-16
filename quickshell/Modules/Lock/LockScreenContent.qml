@@ -41,6 +41,7 @@ FocusScope {
 
     function resetLockState() {
         widgetLoader.item?.refreshPlacement();
+        xmbLoader.item?.playLock();
         lockerReadySent = false;
         lockerReadyArmed = true;
         unlocking = false;
@@ -182,7 +183,6 @@ FocusScope {
         sourceComponent: XmbLock {
             focus: true
             lockHost: root
-            ground: background
         }
     }
 
@@ -198,7 +198,11 @@ FocusScope {
             root.unlocking = true;
             lockerReadyArmed = false;
             root.passwordEdited("");
-            root.unlockRequested();
+            // the xmb lock fades back to the wallpaper first, then lets go
+            if (xmbLoader.item)
+                xmbLoader.item.playUnlock(() => root.unlockRequested());
+            else
+                root.unlockRequested();
         }
 
         function onStateChanged() {
