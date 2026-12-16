@@ -21,6 +21,8 @@ QtObject {
     property string audioOutputIcon: "speaker"
     // the track and state the last media pulse showed: a player re-sends its metadata often (a stream's growing length)
     property string mediaShown: ""
+    // agartha's centre island takes the levels and the media pulse while a bar has one
+    readonly property bool levelsElsewhere: SettingsData.centreIslandShown()
 
     readonly property bool volumeActivity: kind === "volume"
     readonly property bool micActivity: kind === "mic"
@@ -178,12 +180,12 @@ QtObject {
         enabled: root.enabled
 
         function onVolumeChanged() {
-            if (SettingsData.osdVolumeEnabled)
+            if (!root.levelsElsewhere && SettingsData.osdVolumeEnabled)
                 root.show("volume");
         }
 
         function onMutedChanged() {
-            if (SettingsData.osdVolumeEnabled)
+            if (!root.levelsElsewhere && SettingsData.osdVolumeEnabled)
                 root.show("volume");
         }
     }
@@ -193,7 +195,7 @@ QtObject {
         enabled: root.enabled
 
         function onMutedChanged() {
-            if (SettingsData.osdMicMuteEnabled)
+            if (!root.levelsElsewhere && SettingsData.osdMicMuteEnabled)
                 root.show("mic");
         }
     }
@@ -203,7 +205,7 @@ QtObject {
         enabled: root.enabled
 
         function onMicVolumeChanged() {
-            if (SettingsData.osdMicVolumeEnabled)
+            if (!root.levelsElsewhere && SettingsData.osdMicVolumeEnabled)
                 root.show("mic");
         }
     }
@@ -213,7 +215,7 @@ QtObject {
         enabled: root.enabled
 
         function onBrightnessChanged(showOsd) {
-            if (showOsd && SettingsData.osdBrightnessEnabled && BrightnessService.screenTargetsLastDevice(root.controller.screen))
+            if (showOsd && !root.levelsElsewhere && SettingsData.osdBrightnessEnabled && BrightnessService.screenTargetsLastDevice(root.controller.screen))
                 root.show("brightness");
         }
     }
@@ -250,7 +252,7 @@ QtObject {
 
     property Connections mediaPlaybackConnection: Connections {
         target: MprisController.activePlayer
-        enabled: root.enabled && root.mediaPlaybackEnabled
+        enabled: root.enabled && root.mediaPlaybackEnabled && !root.levelsElsewhere
 
         function update() {
             const player = MprisController.activePlayer;

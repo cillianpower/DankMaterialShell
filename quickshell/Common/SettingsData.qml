@@ -3184,6 +3184,12 @@ Singleton {
         return _islandFeedHost(screen, cfg => !islandSetting(cfg, "islandNotificationPopups"));
     }
 
+    // agartha's centre island (the centreIsland bar widget, a screen without a notch): while an enabled bar has one it
+    // takes the levels and the media pulse, and the island leaves them to it
+    function centreIslandShown() {
+        return (barConfigs ?? []).some(cfg => cfg?.enabled !== false && ["left", "center", "right"].some(sectionId => (cfg?.[sectionId + "Widgets"] ?? []).some(entry => (typeof entry === "string" ? entry : entry?.id) === "centreIsland" && (typeof entry === "string" || entry?.enabled !== false))));
+    }
+
     function islandSystemOsdHost(screen, key) {
         return _islandFeedHost(screen, cfg => islandSetting(cfg, "islandSystemOsd") && (!key || islandSetting(cfg, key)));
     }

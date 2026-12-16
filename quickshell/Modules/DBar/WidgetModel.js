@@ -50,7 +50,8 @@ var componentNames = {
     "layout": "layoutComponent",
     "powerMenuButton": "powerMenuButtonComponent",
     "appsDock": "appsDockComponent",
-    "island": "islandComponent"
+    "island": "islandComponent",
+    "centreIsland": "centreIslandComponent"
 };
 
 function builtinComponents(components) {

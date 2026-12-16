@@ -164,7 +164,8 @@ Item {
             colorPickerComponent,
             systemUpdateComponent,
             powerMenuButtonComponent,
-            islandComponent
+            islandComponent,
+            centreIslandComponent
         });
 
         let pluginMap = PluginService.getWidgetComponents();
@@ -799,6 +800,17 @@ Item {
                 if (PopoutService.controlCenterLoader?.item?.shouldBeVisible && NetworkService.wifiEnabled)
                     NetworkService.scanWifi();
             }
+        }
+    }
+
+    Component {
+        id: centreIslandComponent
+
+        CentreIsland {
+            widgetThickness: surfaceContext.widgetThickness
+            barThickness: surfaceContext.thickness
+            section: root.getWidgetSection(parent) || "center"
+            parentScreen: surfaceContext.screen
         }
     }
 
