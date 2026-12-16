@@ -11,9 +11,9 @@ import qs.DCommon.Widgets
 // the bar's centre and takes what the notch would: a level while it changes (volume, the microphone, brightness), and
 // music: playing, it stays as a live activity (the art left, a waveform right); a track starting, changing, played or
 // paused brings out its row for a moment (the title, the artist, the transport), as the pointer on it does. without a
-// notch the bar's centre is free, so the row sits in the bar and nothing grows down. the island's own material is the
-// notch's, dark in light mode too: a black shape where there is no hardware would draw a notch that isn't there, so it
-// is dark glass over the bar's blur, hanging from the screen's top edge with the window radius below.
+// notch the bar's centre is free, so the row sits in the bar and nothing grows down. without a notch it has no shape of
+// its own (the owner, 2026-12-16: "just the icons, no notch shape"): only what it shows, in the bar's ink, growing and
+// folding with the island's width.
 //
 // while a bar has one, the island on the right leaves levels and the media pulse to it (IslandSystemSource) and keeps
 // its face, notifications and the rest.
@@ -32,7 +32,7 @@ Item {
     readonly property int levelMs: 1500
     readonly property int peekMs: 3000
     readonly property int hoverLeaveMs: 500
-    readonly property color ink: "#e4e2e3"
+    readonly property color ink: Theme.widgetTextColor
 
     // ---- what it shows ----
     property string levelKind: ""
@@ -260,27 +260,6 @@ Item {
         y: -root.topOffset
         width: root.islandWidth
         height: root.barThickness
-        readonly property real radius: Math.min(Theme.windowRadius, height / 2, width / 2)
-
-        // the notch's glass: dark over the bar's blur, a little light from above, a hairline below and at the sides
-        Rectangle {
-            id: body
-            anchors.fill: parent
-            anchors.topMargin: -island.radius
-            radius: island.radius
-            gradient: Gradient {
-                GradientStop {
-                    position: 0
-                    color: Qt.rgba(0.2, 0.2, 0.22, 0.74)
-                }
-                GradientStop {
-                    position: 0.6
-                    color: Qt.rgba(0.11, 0.11, 0.125, 0.72)
-                }
-            }
-            border.width: 0.5
-            border.color: Qt.rgba(1, 1, 1, 0.14)
-        }
 
         // clips the face to the island while it grows
         Item {
@@ -310,7 +289,7 @@ Item {
                     width: levelFace.width - 14 - figure.width - 2 * levelFace.spacing
                     height: 4
                     radius: 2
-                    color: Qt.rgba(1, 1, 1, 0.18)
+                    color: Qt.alpha(root.ink, 0.18)
 
                     Rectangle {
                         width: track.width * Math.max(0, Math.min(1, levelMotion.value))
@@ -368,7 +347,7 @@ Item {
                         radius: parent.radius
                         color: "transparent"
                         border.width: 0.5
-                        border.color: Qt.rgba(1, 1, 1, 0.12)
+                        border.color: Qt.alpha(root.ink, 0.12)
                     }
                 }
 
@@ -427,7 +406,7 @@ Item {
                                 width: 22
                                 height: 22
                                 radius: 5
-                                color: buttonArea.containsMouse ? Qt.rgba(1, 1, 1, 0.15) : "transparent"
+                                color: buttonArea.containsMouse ? Qt.alpha(root.ink, 0.15) : "transparent"
 
                                 DIcon {
                                     anchors.centerIn: parent
