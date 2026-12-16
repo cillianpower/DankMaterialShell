@@ -147,6 +147,15 @@ Singleton {
 
     property int _lastGapValue: -1
 
+    // the blur's tone follows light and dark when a brightness is set for either
+    Connections {
+        target: typeof SessionData !== "undefined" ? SessionData : null
+        enabled: CompositorService.isNiri && (SettingsData.blurBrightnessDark >= 0 || SettingsData.blurBrightnessLight >= 0)
+        function onIsLightModeChanged() {
+            root.generateNiriBlurTone();
+        }
+    }
+
     Connections {
         target: SettingsData
         enabled: CompositorService.isNiri
@@ -1305,6 +1314,31 @@ blur {
 }`;
     }
 
+    function niriBlurBrightness() {
+        if (typeof SettingsData === "undefined")
+            return -1;
+        const light = typeof SessionData !== "undefined" && SessionData.isLightMode;
+        return light ? SettingsData.blurBrightnessLight : SettingsData.blurBrightnessDark;
+    }
+
+    // the blur's brightness for the current mode, in its own file (dms/blur-tone.kdl) for a config to include after its
+    // own blur section, which would override it from layout.kdl; empty when no brightness is set
+    property string _lastBlurTone: "\u0000"
+
+    function generateNiriBlurTone() {
+        const brightness = niriBlurBrightness();
+        const content = brightness >= 0 ? `blur {\n    brightness ${brightness}\n}` : "";
+        if (content === _lastBlurTone)
+            return;
+        _lastBlurTone = content;
+        const configDir = Paths.strip(StandardPaths.writableLocation(StandardPaths.ConfigLocation));
+        const path = configDir + "/niri/dms/blur-tone.kdl";
+        Proc.runCommand("niri-blur-tone", ["sh", "-c", replaceFileCommand(path, content)], (output, exitCode) => {
+            if (exitCode !== 0)
+                log.warn("Failed to write the blur tone, exit code:", exitCode);
+        });
+    }
+
     function doGenerateNiriLayoutConfig() {
         if (writeConfigProcess.running || _awaitingLayoutReloadRevision > _layoutAppliedRevision)
             return;
@@ -1387,6 +1421,7 @@ window-rule {
     tiled-state true
     draw-border-with-background false
 }` + niriBlurBlock(typeof SettingsData !== "undefined" ? SettingsData.blurStrength : 0) + xrayRules;
+        generateNiriBlurTone();
 
         const alttabContent = dmsWarning + `recent-windows {
     highlight {

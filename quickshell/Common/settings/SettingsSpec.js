@@ -1124,6 +1124,14 @@ var LOCAL_SPEC = {
     lightSurfaceOpacity: {
         def: -1
     },
+    blurBrightnessDark: {
+        def: -1,
+        onChange: "updateBlurStrength"
+    },
+    blurBrightnessLight: {
+        def: -1,
+        onChange: "updateBlurStrength"
+    },
     minimalInfo: {
         def: false
     },

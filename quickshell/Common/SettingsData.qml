@@ -712,6 +712,10 @@ Singleton {
     // the least a bar's fill (and the connected frame's, which is the bar's) may be in light mode, so dark ink reads on
     // the light material as on a light app's; below 0, a bar keeps its own in both modes
     property real lightSurfaceOpacity: Spec.SPEC.lightSurfaceOpacity.def
+    // niri's blur brightness in each mode (its tone: dark lowers the white point, light lifts it), written into
+    // dms/blur-tone.kdl for the niri config to include after its own blur; below 0, the compositor's own
+    property real blurBrightnessDark: Spec.SPEC.blurBrightnessDark.def
+    property real blurBrightnessLight: Spec.SPEC.blurBrightnessLight.def
     // the minimum information: no embellishment explaining what something is (one plain icon on an osd, one line on a tile)
     property bool minimalInfo: Spec.SPEC.minimalInfo.def
     // flat: three text levels, pills, hover by contrast, flat components, concentric corners and colour only for
