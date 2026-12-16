@@ -707,6 +707,8 @@ Singleton {
     property bool clockProportionalFigures: Spec.SPEC.clockProportionalFigures.def
     // a ticking clock in the frame draws its time on a surface of its own, so a tick redraws only the time
     property bool clockTimeOverlay: Spec.SPEC.clockTimeOverlay.def
+    // light or dark from the wallpaper's brightness, at each new wallpaper (the wallpaper scheme service)
+    property bool lightModeFromWallpaper: Spec.SPEC.lightModeFromWallpaper.def
     // the minimum information: no embellishment explaining what something is (one plain icon on an osd, one line on a tile)
     property bool minimalInfo: Spec.SPEC.minimalInfo.def
     // flat: three text levels, pills, hover by contrast, flat components, concentric corners and colour only for

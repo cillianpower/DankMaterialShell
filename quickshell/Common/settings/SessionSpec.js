@@ -132,6 +132,9 @@ var LOCAL_SPEC = {
     themeModeAutoEnabled: {
         def: false
     },
+    lightModeWallpaper: {
+        def: ""
+    },
     themeModeAutoMode: {
         def: "time"
     },

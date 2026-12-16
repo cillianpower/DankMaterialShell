@@ -1118,6 +1118,9 @@ var LOCAL_SPEC = {
     clockTimeOverlay: {
         def: false
     },
+    lightModeFromWallpaper: {
+        def: false
+    },
     minimalInfo: {
         def: false
     },

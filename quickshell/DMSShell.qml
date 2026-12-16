@@ -269,6 +269,7 @@ Item {
         TrashService.count;
         WallpaperCyclingService.cyclingActive;
         ThemeAutoService.active;
+        WallpaperSchemeService.enabled;
         WellbeingService.tracking;
     }
 

@@ -242,6 +242,8 @@ Singleton {
     property string nightModeLocationName: ""
 
     property bool themeModeAutoEnabled: false
+    // the wallpaper lightModeFromWallpaper last judged: the dark mode toggle holds until the wallpaper changes
+    property string lightModeWallpaper: ""
     property string themeModeAutoMode: "time"
     property int themeModeStartHour: 18
     property int themeModeStartMinute: 0
