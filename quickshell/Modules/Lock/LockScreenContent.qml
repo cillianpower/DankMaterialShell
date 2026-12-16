@@ -32,13 +32,15 @@ FocusScope {
     readonly property Item backgroundItem: background
     readonly property bool backgroundReady: background.ready
     readonly property string backgroundKey: background.renderKey
+    // agartha's lock in place of the placed widgets; the editor and the greeter's preview keep the widgets
+    readonly property bool xmb: SettingsData.lockScreenStyle === "xmb" && !demoMode && !greeterPreview
 
     signal unlockRequested
     signal passwordEdited(string text)
     signal authFailed
 
     function resetLockState() {
-        widgetLayer.refreshPlacement();
+        widgetLoader.item?.refreshPlacement();
         lockerReadySent = false;
         lockerReadyArmed = true;
         unlocking = false;
@@ -144,7 +146,7 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
-        if (widgetLayer.handleKey(event)) {
+        if (widgetLoader.item?.handleKey(event)) {
             event.accepted = true;
             return;
         }
@@ -154,18 +156,34 @@ FocusScope {
         event.accepted = true;
     }
 
-    WidgetEditLayer {
-        id: widgetLayer
+    Loader {
+        id: widgetLoader
         anchors.fill: parent
-        focus: true
-        screenName: root.screenName
-        lockScreen: true
-        greeter: root.greeterPreview
-        lockHost: root
-        editMode: root.demoMode
-        bottomInset: editorLoader.item?.fabReserved ?? 0
-        onFocusStolen: root.focusPasswordField()
-        onOptionsRequested: instanceId => editorLoader.item?.showOptions(instanceId)
+        active: !root.xmb
+        focus: active
+        sourceComponent: WidgetEditLayer {
+            focus: true
+            screenName: root.screenName
+            lockScreen: true
+            greeter: root.greeterPreview
+            lockHost: root
+            editMode: root.demoMode
+            bottomInset: editorLoader.item?.fabReserved ?? 0
+            onFocusStolen: root.focusPasswordField()
+            onOptionsRequested: instanceId => editorLoader.item?.showOptions(instanceId)
+        }
+    }
+
+    Loader {
+        id: xmbLoader
+        anchors.fill: parent
+        active: root.xmb
+        focus: active
+        sourceComponent: XmbLock {
+            focus: true
+            lockHost: root
+            ground: background
+        }
     }
 
     Pam {
@@ -212,7 +230,7 @@ FocusScope {
         active: root.demoMode
 
         sourceComponent: WidgetEditorOverlay {
-            editLayer: widgetLayer
+            editLayer: widgetLoader.item
             onFinished: root.unlockRequested()
         }
     }

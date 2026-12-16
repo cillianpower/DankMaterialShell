@@ -1,0 +1,678 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Effects
+import QtQuick.Shapes
+import Quickshell
+import Quickshell.Services.Mpris
+import qs.Common
+import qs.Services
+import qs.DCommon.Widgets
+import "Widgets"
+
+// lockScreenStyle "xmb": agartha's lock screen (agartha's spec/desktop.md, the lock screen; agartha-concept's desktop,
+// 2026-12-10, "should use the xmb clock at the very least, perhaps with a cool media player UI"). the wallpaper as a
+// slowly moving braille dither; the clock as a tab out of the right edge, flared into it, and under it, while
+// something plays, the player; on the left a column in the xmb's manner (the user and the password, the media,
+// suspend, reboot, power off), walked with the arrows, the lit item glowing with its hint open, the focus gliding on
+// the small spring. the password is lockAuth's own widget, so pam, fingerprints and security keys work as they do in
+// the widget lock. typing from anywhere in the column goes back to the password. reboot and power off ask for a
+// second enter.
+FocusScope {
+    id: root
+
+    required property Item lockHost   // LockScreenContent
+    required property Item ground     // the wallpaper as the lock draws it
+
+    // the lock is dark whatever the mode: the dither's ground is the wallpaper at a tenth
+    readonly property color ink: "#e4e2e3"
+    readonly property real flare: 10
+    readonly property real tabRadius: 10
+    readonly property real rowHeight: 40
+    readonly property real hintHeight: 16
+    readonly property real fieldHeight: 44
+
+    readonly property MprisPlayer player: MprisController.activePlayer
+    readonly property MprisPlayer meta: player ? MprisController.bestMetadataPlayer(player) : null
+    readonly property bool hasTrack: (meta?.trackTitle ?? "") !== ""
+    readonly property bool playing: player?.isPlaying ?? false
+
+    readonly property var items: {
+        const list = ["user"];
+        if (hasTrack)
+            list.push("media");
+        list.push("suspend", "reboot", "poweroff");
+        return list;
+    }
+    property int focusIndex: 0
+    readonly property string focusedItem: items[Math.min(focusIndex, items.length - 1)] ?? "user"
+    property string armed: ""
+
+    onItemsChanged: {
+        if (focusIndex > items.length - 1)
+            moveFocus(items.length - 1);
+    }
+
+    function moveFocus(index) {
+        focusIndex = Math.max(0, Math.min(items.length - 1, index));
+        focusMotion.retarget(focusIndex);
+        armed = "";
+        if (focusedItem === "user")
+            lockHost.focusPasswordField();
+        else
+            keyCatcher.forceActiveFocus();
+    }
+
+    function act(item) {
+        switch (item) {
+        case "media":
+            if (player?.canTogglePlaying)
+                player.togglePlaying();
+            return;
+        case "suspend":
+            SessionService.suspend();
+            return;
+        case "reboot":
+        case "poweroff":
+            if (armed !== item) {
+                armed = item;
+                armTimer.restart();
+                return;
+            }
+            armed = "";
+            if (item === "reboot")
+                SessionService.reboot();
+            else
+                SessionService.poweroff();
+            return;
+        }
+    }
+
+    // keys the password field leaves alone come up here: up and down walk the column from the password too
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+            moveFocus(focusIndex + (event.key === Qt.Key_Up ? -1 : 1));
+            event.accepted = true;
+        }
+    }
+
+    Timer {
+        id: armTimer
+        interval: 4000
+        onTriggered: root.armed = ""
+    }
+
+    SpringMotion {
+        id: showMotion
+        stiffness: Anims.surfaceSpring.stiffness
+        damping: Anims.surfaceSpring.damping
+        mass: Anims.surfaceSpring.mass
+        Component.onCompleted: {
+            snapTo(0);
+            retarget(1);
+        }
+    }
+
+    SpringMotion {
+        id: focusMotion
+        stiffness: Anims.smallSpring.stiffness
+        damping: Anims.smallSpring.damping
+        mass: Anims.smallSpring.mass
+        Component.onCompleted: snapTo(0)
+    }
+
+    // the item the focus is on, and the ones beside it as it glides: 1 lit, 0 not
+    function litOf(index) {
+        return Math.max(0, Math.min(1, 1 - Math.abs(index - focusMotion.value)));
+    }
+
+    // ---- the ground: the wallpaper as a braille dither ----
+    ShaderEffect {
+        id: dither
+        anchors.fill: parent
+        property var source: ShaderEffectSource {
+            sourceItem: root.ground
+            hideSource: true
+            live: true
+        }
+        property real widthPx: width
+        property real heightPx: height
+        property real t: 0
+        fragmentShader: Qt.resolvedUrl("../../Shaders/qsb/braille_dither.frag.qsb")
+    }
+
+    // ambient, so on the clock and not every frame: thirty a second is smooth for a swell this slow
+    Timer {
+        interval: 33
+        repeat: true
+        running: root.visible && !IdleService.monitorsOff
+        property real started: Date.now()
+        onTriggered: dither.t = (Date.now() - started) / 1000
+    }
+
+    // ---- the tabs out of the right edge: the shell's glass over the dither, blurred ----
+    component EdgeTab: Item {
+        id: tab
+        default property alias content: body.data
+        property real shown: 1
+        readonly property real outside: (1 - Math.max(0, Math.min(1, shown))) * (width + 2 * root.flare)
+        x: root.width - width + outside
+
+        ShaderEffectSource {
+            id: behind
+            sourceItem: dither
+            sourceRect: Qt.rect(tab.x, tab.y, tab.width, tab.height)
+            live: true
+            visible: false
+        }
+        Item {
+            id: tabMask
+            anchors.fill: parent
+            visible: false
+            layer.enabled: true
+            Rectangle {
+                anchors.fill: parent
+                anchors.rightMargin: -2 * root.tabRadius
+                radius: root.tabRadius
+                color: "white"
+            }
+        }
+        MultiEffect {
+            anchors.fill: parent
+            source: behind
+            autoPaddingEnabled: false
+            blurEnabled: true
+            blur: 1
+            blurMax: 48
+            maskEnabled: true
+            maskSource: tabMask
+        }
+        Rectangle {
+            id: body
+            anchors.fill: parent
+            anchors.rightMargin: -2 * root.tabRadius
+            radius: root.tabRadius
+            border.width: 0.5
+            border.color: Qt.rgba(1, 1, 1, 0.14)
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: Qt.rgba(0.2, 0.2, 0.22, 0.62)
+                }
+                GradientStop {
+                    position: 1
+                    color: Qt.rgba(0.11, 0.11, 0.125, 0.6)
+                }
+            }
+        }
+        // the flare: concave corners where the tab meets the edge, above and below
+        Shape {
+            x: tab.width - root.flare
+            y: -root.flare
+            width: root.flare
+            height: root.flare
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: -1
+                fillColor: Qt.rgba(0.2, 0.2, 0.22, 0.62)
+                startX: root.flare
+                startY: 0
+                PathLine {
+                    x: root.flare
+                    y: root.flare
+                }
+                PathLine {
+                    x: 0
+                    y: root.flare
+                }
+                PathArc {
+                    x: root.flare
+                    y: 0
+                    radiusX: root.flare
+                    radiusY: root.flare
+                    direction: PathArc.Counterclockwise
+                }
+            }
+        }
+        Shape {
+            x: tab.width - root.flare
+            y: tab.height
+            width: root.flare
+            height: root.flare
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: -1
+                fillColor: Qt.rgba(0.11, 0.11, 0.125, 0.6)
+                startX: root.flare
+                startY: root.flare
+                PathLine {
+                    x: root.flare
+                    y: 0
+                }
+                PathLine {
+                    x: 0
+                    y: 0
+                }
+                PathArc {
+                    x: root.flare
+                    y: root.flare
+                    radiusX: root.flare
+                    radiusY: root.flare
+                    direction: PathArc.Clockwise
+                }
+            }
+        }
+    }
+
+    SystemClock {
+        id: clock
+        precision: SystemClock.Minutes
+    }
+
+    // the xmb's clock: day/month before the time, the weekday short and secondary, the time light
+    EdgeTab {
+        id: clockTab
+        y: 64
+        width: clockRow.implicitWidth
+        height: 52
+        shown: showMotion.value
+
+        Row {
+            id: clockRow
+            anchors.verticalCenter: parent.verticalCenter
+            leftPadding: 22
+            rightPadding: 28
+            spacing: 14
+
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: clock.date.toLocaleDateString(I18n.locale(), "ddd").toLowerCase() + " " + clock.date.getDate() + "/" + (clock.date.getMonth() + 1)
+                font.pixelSize: 13
+                font.features: ({ "tnum": 1 })
+                color: Qt.alpha(root.ink, 0.7)
+            }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: clock.date.toLocaleTimeString(I18n.locale(), SettingsData.use24HourClock ? "HH:mm" : "h:mm")
+                font.pixelSize: 30
+                font.weight: Font.Light
+                font.features: ({ "tnum": 1 })
+                color: root.ink
+            }
+        }
+    }
+
+    // ---- the player, while something has a track ----
+    readonly property int mediaIndex: items.indexOf("media")
+    readonly property real mediaLit: mediaIndex >= 0 ? litOf(mediaIndex) : 0
+    property real coverT: 0
+
+    function seedOf(text) {
+        let h = 2166136261;
+        for (let i = 0; i < text.length; i++)
+            h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+        return ((h >>> 0) % 1000) / 1000;
+    }
+
+    // the cover: a braille field drawn from the title, moving while it plays (agartha-concept's brailleField)
+    function brailleField(seed, cols, rows, t) {
+        const bitsOf = [[0x01, 0x08], [0x02, 0x10], [0x04, 0x20], [0x40, 0x80]];
+        const a = 0.22 + seed * 0.2, b = 0.3 + seed * 0.25, c = seed * 6.28;
+        let out = "";
+        for (let r = 0; r < rows; r++) {
+            for (let k = 0; k < cols; k++) {
+                let bits = 0;
+                for (let dy = 0; dy < 4; dy++) {
+                    for (let dx = 0; dx < 2; dx++) {
+                        const x = k * 2 + dx, y = r * 4 + dy;
+                        const v = Math.sin(x * a + t * 0.9 + c) + Math.sin(y * b - t * 0.6 + c * 2) + Math.sin((x + y) * 0.15 + t * 0.4);
+                        if (v > 0.35)
+                            bits |= bitsOf[dy][dx];
+                    }
+                }
+                out += String.fromCharCode(0x2800 + bits);
+            }
+            if (r < rows - 1)
+                out += "\n";
+        }
+        return out;
+    }
+
+    Timer {
+        interval: 125
+        repeat: true
+        running: root.visible && root.hasTrack && root.playing && !IdleService.monitorsOff
+        onTriggered: root.coverT += 0.12
+    }
+
+    EdgeTab {
+        id: playerTab
+        visible: root.hasTrack
+        y: 140
+        width: 300
+        height: playerColumn.implicitHeight + 30
+        shown: Math.max(0, Math.min(1, showMotion.value * 1.15 - 0.15))
+
+        Column {
+            id: playerColumn
+            x: 20
+            y: 16
+            width: parent.width - 40 - 2 * root.tabRadius
+            spacing: 12
+
+            Text {
+                width: parent.width
+                height: 75
+                clip: true
+                text: root.brailleField(root.seedOf(root.meta?.trackTitle ?? ""), 30, 5, root.coverT)
+                font.pixelSize: 15
+                lineHeight: 15
+                lineHeightMode: Text.FixedHeight
+                color: Qt.alpha(root.ink, root.playing ? 0.55 + 0.35 * root.mediaLit : 0.35)
+            }
+
+            Row {
+                width: parent.width
+                spacing: 12
+
+                Rectangle {
+                    width: 44
+                    height: 44
+                    radius: 10
+                    color: "#222222"
+                    clip: true
+                    Image {
+                        anchors.fill: parent
+                        source: root.meta?.trackArtUrl ?? ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        sourceSize: Qt.size(88, 88)
+                    }
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - 56
+                    StyledText {
+                        width: parent.width
+                        text: root.meta?.trackTitle ?? ""
+                        font.pixelSize: 17
+                        elide: Text.ElideRight
+                        color: root.ink
+                    }
+                    StyledText {
+                        width: parent.width
+                        text: root.meta?.trackArtist ?? ""
+                        font.pixelSize: 12
+                        elide: Text.ElideRight
+                        color: Qt.alpha(root.ink, 0.6)
+                    }
+                }
+            }
+
+            Row {
+                x: -6
+                spacing: 6
+                Repeater {
+                    model: [
+                        { icon: "skip_previous", act: "previous" },
+                        { icon: root.playing ? "pause" : "play_arrow", act: "toggle" },
+                        { icon: "skip_next", act: "next" }
+                    ]
+                    Rectangle {
+                        id: transportButton
+                        required property var modelData
+                        width: 30
+                        height: 30
+                        radius: 15
+                        color: transportArea.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                        DIcon {
+                            anchors.centerIn: parent
+                            name: transportButton.modelData.icon
+                            size: 16
+                            color: root.ink
+                        }
+                        MouseArea {
+                            id: transportArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: root.transport(transportButton.modelData.act)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    function transport(act) {
+        const p = player;
+        if (!p)
+            return;
+        if (act === "previous" && p.canGoPrevious)
+            p.previous();
+        else if (act === "next" && p.canGoNext)
+            p.next();
+        else if (act === "toggle" && p.canTogglePlaying)
+            p.togglePlaying();
+    }
+
+    // ---- the column ----
+    function iconOf(item) {
+        switch (item) {
+        case "user":
+            return "person";
+        case "suspend":
+            return "bedtime";
+        case "reboot":
+            return "restart_alt";
+        case "poweroff":
+            return "power_settings_new";
+        }
+        return "music_note";
+    }
+
+    function labelOf(item) {
+        switch (item) {
+        case "user":
+            return UserInfoService.fullName || UserInfoService.username;
+        case "media":
+            return root.meta?.trackTitle || I18n.tr("Media");
+        case "suspend":
+            return I18n.tr("Suspend", "verb, power menu action");
+        case "reboot":
+            return I18n.tr("Reboot", "verb, power menu action");
+        case "poweroff":
+            return I18n.tr("Power off");
+        }
+        return "";
+    }
+
+    // the hint under the lit item: the keys it takes, in glyphs, or the second enter's ask
+    function hintOf(item) {
+        if (armed === item)
+            return I18n.tr("Confirm") + "  ⏎";
+        switch (item) {
+        case "media":
+            return "←  →    ⏎";
+        case "suspend":
+        case "reboot":
+        case "poweroff":
+            return "⏎";
+        }
+        return "";
+    }
+
+    // the user's row opens to hold the field and what hangs under it (caps lock, a wrong password)
+    function extraOf(item) {
+        if (item !== "user")
+            return root.hintHeight;
+        return Math.max(root.fieldHeight, auth.y + auth.implicitHeight + auth.bottomOverflow + 6 - root.rowHeight);
+    }
+
+    Item {
+        id: column
+        x: 160
+        y: Math.round(root.height * 0.4) + (1 - showMotion.value) * 16
+        width: 360
+        height: 400
+        opacity: Math.max(0, Math.min(1, showMotion.value))
+
+        // the dots behind are busy: a soft dark ground for the column's words
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: "black"
+            shadowBlur: 0.8
+            shadowOpacity: 0.85
+            shadowHorizontalOffset: 0
+            shadowVerticalOffset: 0
+        }
+
+        Repeater {
+            model: root.items
+
+            Item {
+                id: entry
+                required property string modelData
+                required property int index
+                readonly property real lit: root.litOf(index)
+                width: column.width
+                height: root.rowHeight + root.extraOf(modelData) * lit
+                y: {
+                    let y = 0;
+                    for (let i = 0; i < index; i++)
+                        y += root.rowHeight + root.extraOf(root.items[i]) * root.litOf(i);
+                    return y;
+                }
+                opacity: 0.5 + 0.5 * lit
+
+                Item {
+                    width: 26
+                    height: 22
+                    DIcon {
+                        anchors.centerIn: parent
+                        visible: entry.modelData !== "media"
+                        name: root.iconOf(entry.modelData)
+                        size: 18
+                        color: root.ink
+                    }
+                    Rectangle {
+                        anchors.centerIn: parent
+                        visible: entry.modelData === "media"
+                        width: 18
+                        height: 18
+                        radius: 4
+                        color: "#222222"
+                        clip: true
+                        Image {
+                            anchors.fill: parent
+                            source: entry.modelData === "media" ? (root.meta?.trackArtUrl ?? "") : ""
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            sourceSize: Qt.size(36, 36)
+                        }
+                    }
+                }
+
+                StyledText {
+                    id: label
+                    x: 40
+                    width: parent.width - 40
+                    height: 22
+                    verticalAlignment: Text.AlignVCenter
+                    text: root.labelOf(entry.modelData)
+                    elide: Text.ElideRight
+                    font.pixelSize: 17
+                    color: root.ink
+                    layer.enabled: entry.lit > 0.01
+                    layer.effect: MultiEffect {
+                        shadowEnabled: true
+                        shadowColor: "white"
+                        shadowBlur: 0.5
+                        shadowOpacity: 0.55 * entry.lit
+                        shadowHorizontalOffset: 0
+                        shadowVerticalOffset: 0
+                    }
+                }
+
+                StyledText {
+                    x: 40
+                    y: 22
+                    visible: entry.modelData !== "user"
+                    height: root.hintHeight
+                    verticalAlignment: Text.AlignVCenter
+                    text: root.hintOf(entry.modelData)
+                    font.pixelSize: 11
+                    color: Qt.alpha(root.ink, 0.6)
+                    opacity: Math.max(0, Math.min(1, entry.lit * 2 - 1))
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: entry.modelData !== "user" || entry.lit < 0.5
+                    onClicked: {
+                        if (root.focusIndex === entry.index && entry.modelData !== "user")
+                            root.act(entry.modelData);
+                        else
+                            root.moveFocus(entry.index);
+                    }
+                }
+            }
+        }
+
+        // the password: lockAuth's own widget, under the user's name while the user is lit
+        LockAuthWidget {
+            id: auth
+            x: 40
+            y: 28
+            width: 240
+            lockHost: root.lockHost
+            instanceData: ({
+                    "config": {
+                        "style": "glass",
+                        "profileVisibility": "never",
+                        "passwordVisibility": "always"
+                    }
+                })
+            readonly property real lit: root.litOf(0)
+            opacity: Math.max(0, Math.min(1, lit * 2 - 1))
+            // by the focus's target, not its glide: typing elsewhere moves the focus here and the key follows at once
+            enabled: root.focusIndex === 0
+        }
+    }
+
+    // the column off the password takes the keys itself
+    Item {
+        id: keyCatcher
+        Keys.onPressed: event => {
+            switch (event.key) {
+            case Qt.Key_Up:
+            case Qt.Key_Down:
+                root.moveFocus(root.focusIndex + (event.key === Qt.Key_Up ? -1 : 1));
+                event.accepted = true;
+                return;
+            case Qt.Key_Escape:
+                root.moveFocus(0);
+                event.accepted = true;
+                return;
+            case Qt.Key_Left:
+            case Qt.Key_Right:
+                if (root.focusedItem === "media")
+                    root.transport(event.key === Qt.Key_Left ? "previous" : "next");
+                event.accepted = true;
+                return;
+            case Qt.Key_Return:
+            case Qt.Key_Enter:
+            case Qt.Key_Space:
+                root.act(root.focusedItem);
+                event.accepted = true;
+                return;
+            }
+            // anything typed goes back to the password, the key with it
+            if (event.text.length > 0 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && event.text.charCodeAt(0) >= 32) {
+                root.moveFocus(0);
+                root.lockHost.passwordEdited(root.lockHost.passwordBuffer + event.text);
+                event.accepted = true;
+            }
+        }
+    }
+}

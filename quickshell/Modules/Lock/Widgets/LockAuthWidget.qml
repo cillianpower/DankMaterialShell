@@ -30,6 +30,8 @@ Item {
     readonly property bool ring: style === "ring"
     readonly property bool morph: style === "expressive"
     readonly property bool minimal: style === "minimal"
+    // a field of light over a dark ground, light text: the xmb lock's (XmbLock.qml)
+    readonly property bool glass: style === "glass"
     readonly property bool authenticating: (pam?.authBusy ?? false) && !unlocking
     readonly property bool failed: pamState !== ""
     readonly property var morphShapes: ["cookie4", "clover4", "sunny", "cookie9", "softBurst", "pentagon", "oval", "cookie6"]
@@ -366,16 +368,20 @@ Item {
                 Layout.preferredHeight: root.ring ? 0 : LockMetrics.fieldHeight
                 radius: root.style === "expressive" ? Theme.cornerRadiusXL : Theme.fullRadius(width, height)
                 color: {
+                    if (root.glass)
+                        return Qt.rgba(1, 1, 1, 0.14);
                     if (!root.contained)
                         return "transparent";
                     return root.style === "expressive" ? Theme.surfaceContainerHigh : Theme.cardSurface;
                 }
                 border.width: {
+                    if (root.glass)
+                        return focusRingShown ? 1 : 0.5;
                     if (!root.contained)
                         return 0;
                     return focusRingShown ? Math.max(Theme.outlineWidth, Theme.focusRingWidth) : Theme.layerOutlineWidth;
                 }
-                border.color: focusRingShown ? Theme.focusRingColor : Theme.outlineMedium
+                border.color: root.glass ? Qt.rgba(1, 1, 1, focusRingShown ? 0.4 : 0.2) : focusRingShown ? Theme.focusRingColor : Theme.outlineMedium
                 Accessible.name: I18n.tr("Password")
                 opacity: root.showPasswordField ? 1 : 0
 
