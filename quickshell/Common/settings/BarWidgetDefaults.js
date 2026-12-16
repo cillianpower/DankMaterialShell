@@ -58,6 +58,8 @@ var ISLAND_DEFAULTS = {
     // the notification centre opens as wide as a notification the island shows, and as tall as its list, not as a
     // dash page
     islandNotificationCenterNarrow: false,
+    // what the clock's page is: "dash" (the overview's cards) or "month" (the month over the notifications)
+    islandClockPage: "dash",
     islandHomeClockDisplay: "both",
     islandHomeVolumeDisplay: "both",
     islandHomeBrightnessDisplay: "both",

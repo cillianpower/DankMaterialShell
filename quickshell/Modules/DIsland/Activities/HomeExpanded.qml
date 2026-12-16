@@ -8,8 +8,19 @@ DashTabFace {
     id: root
 
     activityId: "home"
-    entryId: DashRegistry.overviewId
-    tabComponent: Component {
+    entryId: root.controller.clockMonth ? "" : DashRegistry.overviewId
+    tabComponent: root.controller.clockMonth ? clockMonthTab : overviewTab
+
+    Component {
+        id: clockMonthTab
+        ClockPageTab {
+            live: root.live
+            transientSurfaceTracker: root.controller.transientSurfaces
+        }
+    }
+
+    Component {
+        id: overviewTab
         OverviewTab {
             live: root.live
             editMode: root.editMode

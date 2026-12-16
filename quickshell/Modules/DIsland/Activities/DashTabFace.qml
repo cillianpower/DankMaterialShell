@@ -22,7 +22,8 @@ FocusScope {
     readonly property var tab: tabLoader.item
     readonly property real tabHeight: tab?.implicitHeight ?? 0
     // islandNotificationCenterNarrow: the notification centre is as tall as its list, not a whole number of dash rows
-    readonly property bool listHeight: root.activityId === "notificationcenter" && root.controller.notificationCenterNarrow
+    // and so is the clock's page as the month over the notifications (islandClockPage "month")
+    readonly property bool listHeight: (root.activityId === "notificationcenter" && root.controller.notificationCenterNarrow) || (root.activityId === "home" && root.controller.clockMonth)
     readonly property real contentHeight: listHeight ? tabHeight : DashMetrics.panelHeightFor(entryId, tabHeight)
 
     Binding {

@@ -442,6 +442,7 @@ Item {
         menuBarFace: root.setting("islandMenuBarFace")
         pageKeys: root.setting("islandPageKeys")
         notificationCenterNarrow: root.setting("islandNotificationCenterNarrow")
+        clockPage: root.setting("islandClockPage")
         clockTimeHost: clockTime.enabled ? clockTime : null
         motionRunning: root.motionRunning
         dotSize: root.dotSize * root.freeScale

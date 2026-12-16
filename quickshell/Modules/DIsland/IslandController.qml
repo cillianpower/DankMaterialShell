@@ -202,6 +202,9 @@ QtObject {
     readonly property bool dashFaceExpanded: expanded && activeActivity !== "" && dashActivityFor(dashEntryIdFor(activeActivity)) === activeActivity
 
     function dashTabsShownFor(activityId) {
+        // the month is the clock's own page, not a tab of the dash
+        if (activityId === "home" && clockMonth)
+            return false;
         return dashTabIds.length > 1 && dashTabIds.indexOf(dashEntryIdFor(activityId)) >= 0;
     }
 
@@ -561,7 +564,11 @@ QtObject {
     }
     readonly property var homeCompactTarget: pillTarget(homeCompactLength, compactFaceThickness)
     readonly property var mediaCompactTarget: pillTarget(mediaCompactLength, compactFaceThickness)
-    readonly property var homeExpandedTarget: dashboardTargetFor("home")
+    // islandClockPage "month": the clock's page is the month over the notifications, at the control centre's width and
+    // as tall as what it holds, rather than the dash's grid
+    property string clockPage: "dash"
+    readonly property bool clockMonth: clockPage === "month"
+    readonly property var homeExpandedTarget: clockMonth ? sheetTarget(Math.min(dashboardAvailableWidth, controlCenterSheetWidth + controlCenterSheetInset), Math.min(dashboardAvailableHeight, dashboardContentHeights["home"] ?? 0)) : dashboardTargetFor("home")
     readonly property var mediaExpandedTarget: dashboardTargetFor("media")
     readonly property real launcherMaxHeight: Math.min(dashboardAvailableHeight, LauncherMetrics.sizeHeight(SettingsData.dankLauncherV2Size, LauncherMetrics.islandEdgeInset, false))
     readonly property real launcherContentHeight: destinationContentHeight("launcher")
