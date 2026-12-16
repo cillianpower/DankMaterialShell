@@ -16,6 +16,7 @@ import qs.Services
 import "StockThemes.js" as StockThemes
 import "GSettings.js" as GSettings
 import "ShellShadow.js" as ShellShadow
+import "WallpaperTint.js" as WallpaperTint
 
 Singleton {
     id: root
@@ -187,8 +188,8 @@ Singleton {
                 light.name = name + " Light";
             }
         } else {
-            var darkTheme = StockThemes.getThemeByName(currentTheme, false);
-            var lightTheme = StockThemes.getThemeByName(currentTheme, true);
+            var darkTheme = stockTheme(currentTheme, false);
+            var lightTheme = stockTheme(currentTheme, true);
             dark = darkTheme ? JSON.parse(JSON.stringify(darkTheme)) : {};
             light = lightTheme ? JSON.parse(JSON.stringify(lightTheme)) : {};
             dark.name = name + " Dark";
@@ -247,8 +248,28 @@ Singleton {
         } else if (currentTheme === dynamic) {
             return buildExtractedDynamicMode(isLightMode ? "light" : "dark", "Dynamic");
         } else {
-            return StockThemes.getThemeByName(currentTheme, isLightMode);
+            return stockTheme(currentTheme, isLightMode);
         }
+    }
+
+    // the wallpaper's hue in oklch degrees, or -1 for none: WallpaperSchemeService measures it while greysFromWallpaper
+    // is on
+    property real wallpaperHue: -1
+    readonly property bool _wallpaperTints: typeof SettingsData !== "undefined" && SettingsData.greysFromWallpaper && wallpaperHue >= 0
+
+    // a stock theme as the shell uses it: with greysFromWallpaper, its greys and error colour tinted by the wallpaper
+    function stockTheme(name, light) {
+        const theme = StockThemes.getThemeByName(name, light);
+        return _wallpaperTints ? WallpaperTint.tintTheme(theme, wallpaperHue, light) : theme;
+    }
+
+    on_WallpaperTintsChanged: _retintStock()
+    onWallpaperHueChanged: if (_wallpaperTints) _retintStock()
+
+    function _retintStock() {
+        if (currentTheme === dynamic || currentTheme === "custom" || currentThemeCategory === "registry")
+            return;
+        generateSystemThemesFromCurrentTheme();
     }
 
     readonly property var availableMatugenSchemes: {
@@ -601,7 +622,7 @@ Singleton {
         case "custom":
             return resolveCustomTheme(customThemeRawData, light ? "light" : "dark");
         default:
-            return StockThemes.getThemeByName(currentTheme, light);
+            return stockTheme(currentTheme, light);
         }
     }
 
@@ -2135,8 +2156,8 @@ Singleton {
                 lightTheme = customThemeData;
             }
         } else {
-            darkTheme = StockThemes.getThemeByName(currentTheme, false);
-            lightTheme = StockThemes.getThemeByName(currentTheme, true);
+            darkTheme = stockTheme(currentTheme, false);
+            lightTheme = stockTheme(currentTheme, true);
         }
 
         if (!darkTheme || !darkTheme.primary) {

@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import qs.Common
 import qs.Services
+import "../Common/WallpaperTint.js" as WallpaperTint
 
 // lightModeFromWallpaper: picking a wallpaper picks light or dark with it, from its brightness, so a light wallpaper
 // brings light mode and a dark one dark. the dark mode toggle still overrides it, until the next wallpaper: the
@@ -23,8 +24,48 @@ Singleton {
     property string _judging: ""
 
     onEnabledChanged: judge()
-    onWallpaperChanged: judge()
-    Component.onCompleted: judge()
+    onWallpaperChanged: {
+        judge();
+        measureHue();
+    }
+    Component.onCompleted: {
+        judge();
+        measureHue();
+    }
+
+    // greysFromWallpaper: the wallpaper's hue for Theme, from eight buckets of the picture (the most colourful one's)
+    readonly property bool hueEnabled: SettingsData.greysFromWallpaper
+    property string _hueFor: ""
+    onHueEnabledChanged: measureHue()
+
+    function measureHue() {
+        if (!hueEnabled || wallpaper === "") {
+            Theme.wallpaperHue = -1;
+            return;
+        }
+        if (wallpaper.startsWith("#")) {
+            Theme.wallpaperHue = WallpaperTint.wallpaperHue([Qt.color(wallpaper)]);
+            return;
+        }
+        const still = VideoWallpaperService.imageFor(wallpaper) || wallpaper;
+        _hueFor = wallpaper;
+        const url = "file://" + still.split("/").map(encodeURIComponent).join("/");
+        if (hueQuantizer.source.toString() === url) {
+            hueMeasured();
+            return;
+        }
+        hueQuantizer.source = url;
+    }
+
+    function hueMeasured() {
+        const colors = Array.from(hueQuantizer.colors);
+        if (_hueFor === "" || _hueFor !== wallpaper || colors.length === 0)
+            return;
+        const hue = WallpaperTint.wallpaperHue(colors);
+        log.info(`${_hueFor}: hue ${hue}`);
+        Theme.wallpaperHue = hue;
+        _hueFor = "";
+    }
 
     function luma(color) {
         return 255 * (0.299 * color.r + 0.587 * color.g + 0.114 * color.b);
@@ -66,6 +107,13 @@ Singleton {
             Theme.setLightMode(light, true, true);
         else
             SessionData.saveSettings();
+    }
+
+    ColorQuantizer {
+        id: hueQuantizer
+        depth: 3
+        rescaleSize: 64
+        onColorsChanged: root.hueMeasured()
     }
 
     ColorQuantizer {

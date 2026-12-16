@@ -713,6 +713,8 @@ Singleton {
     property bool clockTimeOverlay: Spec.SPEC.clockTimeOverlay.def
     // light or dark from the wallpaper's brightness, at each new wallpaper (the wallpaper scheme service)
     property bool lightModeFromWallpaper: Spec.SPEC.lightModeFromWallpaper.def
+    // a stock theme's greys take a little of the wallpaper's hue, and its error colour the hue, muted (WallpaperTint.js)
+    property bool greysFromWallpaper: Spec.SPEC.greysFromWallpaper.def
     // the least a bar's fill (and the connected frame's, which is the bar's) may be in light mode, so dark ink reads on
     // the light material as on a light app's; below 0, a bar keeps its own in both modes
     property real lightSurfaceOpacity: Spec.SPEC.lightSurfaceOpacity.def
