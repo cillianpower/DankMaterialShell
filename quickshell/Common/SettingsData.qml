@@ -709,6 +709,9 @@ Singleton {
     property bool clockTimeOverlay: Spec.SPEC.clockTimeOverlay.def
     // light or dark from the wallpaper's brightness, at each new wallpaper (the wallpaper scheme service)
     property bool lightModeFromWallpaper: Spec.SPEC.lightModeFromWallpaper.def
+    // the least a bar's fill (and the connected frame's, which is the bar's) may be in light mode, so dark ink reads on
+    // the light material as on a light app's; below 0, a bar keeps its own in both modes
+    property real lightSurfaceOpacity: Spec.SPEC.lightSurfaceOpacity.def
     // the minimum information: no embellishment explaining what something is (one plain icon on an osd, one line on a tile)
     property bool minimalInfo: Spec.SPEC.minimalInfo.def
     // flat: three text levels, pills, hover by contrast, flat components, concentric corners and colour only for
@@ -2606,9 +2609,10 @@ Singleton {
     }
 
     function barTransparency(config) {
-        if (config?.followInterfaceStyle !== false)
-            return popupTransparency;
-        return config?.transparency ?? 1.0;
+        const own = config?.followInterfaceStyle !== false ? popupTransparency : (config?.transparency ?? 1.0);
+        if (lightSurfaceOpacity >= 0 && SessionData.isLightMode)
+            return Math.max(own, lightSurfaceOpacity);
+        return own;
     }
 
     function barWidgetTransparency(config) {

@@ -1121,6 +1121,9 @@ var LOCAL_SPEC = {
     lightModeFromWallpaper: {
         def: false
     },
+    lightSurfaceOpacity: {
+        def: -1
+    },
     minimalInfo: {
         def: false
     },
