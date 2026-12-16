@@ -270,6 +270,7 @@ Item {
         WallpaperCyclingService.cyclingActive;
         ThemeAutoService.active;
         WallpaperSchemeService.enabled;
+        WallpaperTintFiles.entries;
         WellbeingService.tracking;
     }
 

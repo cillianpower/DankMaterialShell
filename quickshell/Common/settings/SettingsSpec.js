@@ -1130,6 +1130,9 @@ var LOCAL_SPEC = {
     greysFromWallpaper: {
         def: false
     },
+    wallpaperTintFiles: {
+        def: []
+    },
     lockScreenStyle: {
         def: "widgets"
     },

@@ -715,6 +715,9 @@ Singleton {
     property bool lightModeFromWallpaper: Spec.SPEC.lightModeFromWallpaper.def
     // a stock theme's greys take a little of the wallpaper's hue, and its error colour the hue, muted (WallpaperTint.js)
     property bool greysFromWallpaper: Spec.SPEC.greysFromWallpaper.def
+    // other programs' files tinted as the greys are: [{template, output, reload: "gtk" | "ghostty" | ""}], each
+    // template's {{light:#hex}}, {{dark:#hex}} and {{mode:#light|#dark}} written tinted (WallpaperTintFiles)
+    property var wallpaperTintFiles: Spec.SPEC.wallpaperTintFiles.def
     // the lock screen: "widgets", the placed widgets; "xmb", agartha's (Modules/Lock/XmbLock.qml)
     property string lockScreenStyle: Spec.SPEC.lockScreenStyle.def
     // the least a bar's fill (and the connected frame's, which is the bar's) may be in light mode, so dark ink reads on

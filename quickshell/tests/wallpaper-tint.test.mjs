@@ -70,3 +70,29 @@ test("an alpha colour keeps its alpha", () => {
     const out = tint.tintGrey("#80353535", 140, false);
     assert.equal(out.slice(0, 3), "#80");
 });
+
+test("a template's greys are tinted for their mode, the rest left as it is", () => {
+    const out = tint.renderTemplate("a {{dark:#131314}} b {{light:#f4f4f5}} c", 160, false);
+    const [, dark, light] = out.match(/^a (#[0-9a-f]{6}) b (#[0-9a-f]{6}) c$/);
+    assert.equal(dark, tint.tintGrey("#131314", 160, false));
+    assert.equal(light, tint.tintGrey("#f4f4f5", 160, true));
+    assert.notEqual(dark, "#131314");
+});
+
+test("a mode token takes the grey of the mode that is on", () => {
+    assert.equal(tint.renderTemplate("{{mode:#f4f4f5|#131314}}", 240, true), tint.tintGrey("#f4f4f5", 240, true));
+    assert.equal(tint.renderTemplate("{{mode:#f4f4f5|#131314}}", 240, false), tint.tintGrey("#131314", 240, false));
+});
+
+test("without a hue a template's colours come out as written", () => {
+    assert.equal(tint.renderTemplate("x {{dark:#131314}} {{mode:#ffffff|#000000}}", -1, false), "x #131314 #000000");
+});
+
+test("a malformed token is left alone", () => {
+    assert.equal(tint.renderTemplate("{{dark:red}} {{mode:#123456}}", 100, false), "{{dark:red}} {{mode:#123456}}");
+});
+
+test("a mode token of other values picks the mode's as written", () => {
+    assert.equal(tint.renderTemplate("alpha(x, {{mode:0.50|0.20}})", 100, true), "alpha(x, 0.50)");
+    assert.equal(tint.renderTemplate("alpha(x, {{mode:0.50|0.20}})", 100, false), "alpha(x, 0.20)");
+});

@@ -173,3 +173,28 @@ function tintTheme(theme, hue, light) {
     }
     return out;
 }
+
+// files of other programs (gtk's css, ghostty's config) tinted as the shell's greys are: a template's tokens are
+// colours, tinted for the wallpaper's hue and written as #rrggbb (the colour itself when hue < 0):
+//   {{light:#f4f4f5}}            a grey of light mode
+//   {{dark:#131314}}             a grey of dark mode
+//   {{mode:#f4f4f5|#131314}}     the grey of whichever mode is on, for a program that can't ask (gtk 3); a mode token
+//                                of other values ({{mode:0.50|0.20}}) picks the mode's value as written
+// a light or dark token whose colour isn't #rgb, #rrggbb or #aarrggbb is left as it is.
+const TOKEN = /\{\{(light|dark):\s*(#[0-9a-fA-F]{3,8})\s*\}\}|\{\{mode:\s*([^|{}]+?)\s*\|\s*([^|{}]+?)\s*\}\}/g;
+
+function renderTemplate(text, hue, light) {
+    return String(text ?? "").replace(TOKEN, (whole, kind, hex, lightValue, darkValue) => {
+        let value = hex;
+        let asLight = kind === "light";
+        if (!kind) {
+            value = light ? lightValue : darkValue;
+            asLight = light;
+            if (!parseHex(value))
+                return value;
+        }
+        if (!parseHex(value))
+            return whole;
+        return hue < 0 ? value : tintGrey(value, hue, asLight);
+    });
+}
