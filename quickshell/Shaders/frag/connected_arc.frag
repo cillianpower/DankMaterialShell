@@ -10,9 +10,11 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     float widthPx;
     float heightPx;
-    float cutoutRadius;
+    vec4 cutoutRadii;   // the cutout's corners: top left, top right, bottom right, bottom left
     vec4 cutout;        // inner cutout edges in px: x=left y=top z=right w=bottom
     vec4 surfaceColor;  // straight (non-premultiplied) rgba
+    vec4 edgeColor;     // straight rgba; a = 0: no edge line
+    vec4 edgeParam;     // x = the edge line's width in px
     vec4 shadowColor;   // straight rgba; a = 0 disables both shadow terms
     vec4 shadowParam;   // key: x = blur px (niri's model: sigma, softness / 2), y = spread px, z,w = offset px
     vec4 ambientParam;  // ambient: x = blur px, y = spread px, z = alpha
@@ -53,12 +55,6 @@ float erf1(float x) {
     return s - s / (x * x);
 }
 
-float sdRoundBox(vec2 p, vec2 c, vec2 hs, float r) {
-    r = min(r, min(hs.x, hs.y));
-    vec2 q = abs(p - c) - hs + r;
-    return min(max(q.x, q.y), 0.0) + length(max(q, vec2(0.0))) - r;
-}
-
 float sdRoundBox4(vec2 p, vec2 c, vec2 hs, vec4 r) {
     p -= c;
     float rr = (p.x >= 0.0) ? (p.y >= 0.0 ? r.z : r.y) : (p.y >= 0.0 ? r.w : r.x);
@@ -86,7 +82,7 @@ float chromeK(vec2 px, vec4 rect, vec4 ks) {
 float sceneDist(vec2 px, vec4 cutout) {
     vec2 cutC = vec2((cutout.x + cutout.z) * 0.5, (cutout.y + cutout.w) * 0.5);
     vec2 cutH = vec2((cutout.z - cutout.x) * 0.5, (cutout.w - cutout.y) * 0.5);
-    float d = -sdRoundBox(px, cutC, cutH, ubuf.cutoutRadius);
+    float d = -sdRoundBox4(px, cutC, cutH, ubuf.cutoutRadii);
 
     if (ubuf.chromeParam0.x > 0.5)
         d = smin(d, chromeDist(px, ubuf.chromeRect0, ubuf.chromeCorner0), chromeK(px, ubuf.chromeRect0, ubuf.chromeK0));
@@ -101,6 +97,21 @@ float sceneDist(vec2 px, vec4 cutout) {
     if (ubuf.chromeParam5.x > 0.5)
         d = smin(d, chromeDist(px, ubuf.chromeRect5, ubuf.chromeCorner5), chromeK(px, ubuf.chromeRect5, ubuf.chromeK5));
     return d;
+}
+
+// the frame's edge: a line just inside the outline, along the bar's foot, the cutout's corners and every surface out of
+// the frame, as niri draws a window's focus ring inside nothing but its border. premultiplied. never along the screen's
+// own sides: the frame goes on past them (and on demand the cutout's side is the screen's)
+// a pixel's coverage by the band between the outline and w inside it, box filtered: a line a whole number of device
+// pixels wide on the pixel grid comes out solid, as crisp as niri's ring (the surface's smoothstep spread it over three)
+vec4 edgeLine(vec2 px, float d, float fw) {
+    float w = ubuf.edgeParam.x;
+    if (ubuf.edgeColor.a <= 0.0 || w <= 0.0)
+        return vec4(0.0);
+    float band = clamp(0.5 - d / fw, 0.0, 1.0) - clamp(0.5 - (d + w) / fw, 0.0, 1.0);
+    float m = min(min(px.x, ubuf.widthPx - px.x), min(px.y, ubuf.heightPx - px.y));
+    float a = band * clamp((m - w) / fw, 0.0, 1.0) * ubuf.edgeColor.a;
+    return vec4(ubuf.edgeColor.rgb, 1.0) * a;
 }
 
 void main() {
@@ -135,6 +146,8 @@ void main() {
             float covK = 0.5 * (1.0 - erf1(dk / (sigma * 1.41421356)));
             col += vec4(ubuf.shadowColor.rgb, 1.0) * (covK * ubuf.shadowColor.a * (1.0 - cov));   // outside the shape only, so never inside its blur
         }
+        vec4 e = edgeLine(px, d, fw);
+        col = e + col * (1.0 - e.a);
         fragColor = col * ubuf.qt_Opacity;
         return;
     }
@@ -148,5 +161,6 @@ void main() {
         float sh = 1.0 - (1.0 - covK * ubuf.shadowColor.a) * (1.0 - covA * ubuf.ambientParam.z);
         col += vec4(ubuf.shadowColor.rgb, 1.0) * (sh * (1.0 - col.a));
     }
-    fragColor = col * (ubuf.surfaceColor.a * ubuf.qt_Opacity);
+    vec4 e = edgeLine(px, d, fw);
+    fragColor = (e + col * ubuf.surfaceColor.a * (1.0 - e.a)) * ubuf.qt_Opacity;
 }

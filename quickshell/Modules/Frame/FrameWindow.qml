@@ -555,11 +555,17 @@ PanelWindow {
     readonly property int cutoutWidth: Math.max(0, win._windowRegionWidth - win.cutoutLeftInset - win.cutoutRightInset)
     readonly property int cutoutHeight: Math.max(0, win._windowRegionHeight - win.cutoutTopInset - win.cutoutBottomInset)
     readonly property int cutoutRadius: {
-        // on demand only the bar is drawn: a straight strip, its corners square
-        const requested = (SettingsData.frameOnDemand ?? false) ? 0 : win._regionInt(Theme.frameRadius);
+        const requested = win._regionInt(Theme.frameRadius);
         const maxRadius = Math.floor(Math.min(win.cutoutWidth, win.cutoutHeight) / 2);
         return Math.max(0, Math.min(requested, maxRadius));
     }
+    // the cutout's corners (top left, top right, bottom right, bottom left): round where the frame is on either side of
+    // it, so on demand the bar's foot turns down into the screen's side at each end, a fillet, and a corner with no
+    // frame beside it (the bottom two, with only a bar on top) stays square: there is nothing there to turn
+    function _cutoutCorner(a, b) {
+        return a > 0 || b > 0 ? win.cutoutRadius : 0;
+    }
+    readonly property vector4d cutoutCorners: Qt.vector4d(win._cutoutCorner(win.cutoutTopInset, win.cutoutLeftInset), win._cutoutCorner(win.cutoutTopInset, win.cutoutRightInset), win._cutoutCorner(win.cutoutBottomInset, win.cutoutRightInset), win._cutoutCorner(win.cutoutBottomInset, win.cutoutLeftInset))
 
     readonly property bool _blurSurfacesActive: BlurService.enabled && SettingsData.frameBlurEnabled && win._frameActive
     // an untinted frame keeps its blur a pixel inside the bar's edge only when that edge falls between device pixels:
@@ -573,6 +579,9 @@ PanelWindow {
         const requested = win.cutoutRadius + win._blurCutoutCompensation;
         const maxRadius = Math.floor(Math.min(_blurCutout.width, _blurCutout.height) / 2);
         return Math.max(0, Math.min(requested, maxRadius));
+    }
+    function _blurCutoutCorner(r) {
+        return r > 0 ? win._blurCutoutRadius : 0;
     }
     readonly property var _emptyRect: ({
             "x": 0,
@@ -613,7 +622,10 @@ PanelWindow {
         Region {
             id: _blurCutout
             intersection: Intersection.Subtract
-            radius: win._blurCutoutRadius
+            topLeftRadius: win._blurCutoutCorner(win.cutoutCorners.x)
+            topRightRadius: win._blurCutoutCorner(win.cutoutCorners.y)
+            bottomRightRadius: win._blurCutoutCorner(win.cutoutCorners.z)
+            bottomLeftRadius: win._blurCutoutCorner(win.cutoutCorners.w)
             x: win._blurCutoutLeft
             y: win._blurCutoutTop
             width: Math.max(0, win._blurCutoutRight - win._blurCutoutLeft)
@@ -1198,7 +1210,8 @@ PanelWindow {
         cutoutBottomInset: win.cutoutBottomInset
         cutoutLeftInset: win.cutoutLeftInset
         cutoutRightInset: win.cutoutRightInset
-        cutoutRadius: win.cutoutRadius
+        // its one radius would round all four corners: on demand it stays a straight strip
+        cutoutRadius: (SettingsData.frameOnDemand ?? false) ? 0 : win.cutoutRadius
     }
 
     ShaderEffect {
@@ -1214,9 +1227,14 @@ PanelWindow {
         readonly property var _ambient: Theme.elevationAmbient(_level)
         property real widthPx: width
         property real heightPx: height
-        property real cutoutRadius: win.cutoutRadius
+        property vector4d cutoutRadii: win.cutoutCorners
         property vector4d cutout: Qt.vector4d(win.cutoutLeftInset, win.cutoutTopInset, win.width - win.cutoutRightInset, win.height - win.cutoutBottomInset)
         property vector4d surfaceColor: Qt.vector4d(win._surfaceColor.r, win._surfaceColor.g, win._surfaceColor.b, win._surfaceColor.a)
+        // the frame's edge (frameEdgeWidth): niri's focus ring, its colour (the theme's primary) at its opacity, and its
+        // width rounded to whole device pixels, at least one, as niri rounds a ring's
+        readonly property real _edgeWidth: SettingsData.frameEdgeWidth > 0 ? Math.max(1, Math.round(SettingsData.frameEdgeWidth * win._dpr)) / win._dpr : 0
+        property vector4d edgeColor: Qt.vector4d(Theme.primary.r, Theme.primary.g, Theme.primary.b, _edgeWidth > 0 ? Math.max(0, Math.min(1, SettingsData.frameEdgeOpacity)) : 0)
+        property vector4d edgeParam: Qt.vector4d(_edgeWidth, 0, 0, 0)
         property vector4d shadowColor: Qt.vector4d(_shadowTint.r, _shadowTint.g, _shadowTint.b, win._elevationShadow ? _shadowTint.a * win._focusFade : 0)
         property vector4d shadowParam: _niri ? Qt.vector4d(_shadow.sigma, _shadow.spread, _shadow.offsetX, _shadow.offsetY) : Qt.vector4d(Math.max(0, _level.blurPx), Math.max(0, _level.spreadPx), Theme.elevationOffsetXFor(_level, Theme.elevationLightDirection, 4), Theme.elevationOffsetYFor(_level, Theme.elevationLightDirection, 4))
         property vector4d ambientParam: Qt.vector4d(_ambient.blurPx, _ambient.spreadPx, win._elevationShadow && !_niri ? _ambient.alpha * win._focusFade : 0, 0)

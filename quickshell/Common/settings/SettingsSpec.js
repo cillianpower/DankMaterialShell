@@ -1112,6 +1112,12 @@ var LOCAL_SPEC = {
     frameShadowOnFocus: {
         def: false
     },
+    frameEdgeWidth: {
+        def: 0
+    },
+    frameEdgeOpacity: {
+        def: 0.4
+    },
     clockProportionalFigures: {
         def: false
     },

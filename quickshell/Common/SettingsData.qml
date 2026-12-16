@@ -703,6 +703,10 @@ Singleton {
     property bool frameOnDemand: Spec.SPEC.frameOnDemand.def
     // the frame casts its shadow only while a surface the user summoned is open
     property bool frameShadowOnFocus: Spec.SPEC.frameShadowOnFocus.def
+    // a line along the connected frame's inner edge, at rest too, drawn as niri's focus ring: its width in logical px
+    // (0: none) and its opacity over the ring's colour (the theme's primary)
+    property real frameEdgeWidth: Spec.SPEC.frameEdgeWidth.def
+    property real frameEdgeOpacity: Spec.SPEC.frameEdgeOpacity.def
     // a clock in a row sets its figures proportional, in a slot as wide as its widest reading
     property bool clockProportionalFigures: Spec.SPEC.clockProportionalFigures.def
     // a ticking clock in the frame draws its time on a surface of its own, so a tick redraws only the time
