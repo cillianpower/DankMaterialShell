@@ -9,14 +9,15 @@ import qs.Services
 // lightModeFromWallpaper: picking a wallpaper picks light or dark with it, from its brightness, so a light wallpaper
 // brings light mode and a dark one dark. the dark mode toggle still overrides it, until the next wallpaper: the
 // wallpaper last judged is kept in the session (lightModeWallpaper), so a restart doesn't undo the toggle. it stands
-// aside while the automatic theme mode (time or location) or a wallpaper per mode is on, as those decide the mode.
+// aside while the automatic theme mode (time or location), a wallpaper per mode or matugen's smart mode is on, as those
+// decide the mode.
 Singleton {
     id: root
     readonly property var log: Log.scoped("WallpaperSchemeService")
 
     // the mean of the picture's luma (rec. 601, 0 to 255) at which a wallpaper is light: agartha-concept's
     readonly property real lightThreshold: 140
-    readonly property bool enabled: SettingsData.lightModeFromWallpaper && !SessionData.themeModeAutoEnabled && !SessionData.perModeWallpaper
+    readonly property bool enabled: SettingsData.lightModeFromWallpaper && !SessionData.themeModeAutoEnabled && !SessionData.perModeWallpaper && !SettingsData.matugenSmartMode
     readonly property string wallpaper: Theme.rawWallpaperPath
     // what a judgement is for, so one that lands after the wallpaper changed again is dropped
     property string _judging: ""
@@ -60,8 +61,9 @@ Singleton {
         const light = value >= lightThreshold;
         log.info(`${path}: luma ${Math.round(value)}, ${light ? "light" : "dark"}`);
         SessionData.lightModeWallpaper = path;
+        // through Theme, as the dark mode toggle does, so matugen, gtk and the portal follow
         if (light !== SessionData.isLightMode)
-            SessionData.setLightMode(light);
+            Theme.setLightMode(light, true, true);
         else
             SessionData.saveSettings();
     }
