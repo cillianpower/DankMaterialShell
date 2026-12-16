@@ -2236,7 +2236,8 @@ Singleton {
     }
 
     // gtk 3's adw-gtk3 pair follows light and dark without matugen's gtk colours too (light mode from the wallpaper,
-    // the dark mode toggle); refreshGtkTheme leaves any other theme alone
+    // the dark mode toggle); with them, patchGtk3colors swaps it after the worker. refreshGtkTheme leaves any other
+    // theme alone
     Connections {
         target: typeof SessionData !== "undefined" ? SessionData : null
         function onIsLightModeChanged() {
@@ -2278,6 +2279,8 @@ Singleton {
                 refreshGtkTheme(false, claimTheme);
                 break;
             case 2:
+                // nothing of ours to patch (adw-gtk3 from the system): the pair is still swapped
+                refreshGtkTheme(false, claimTheme);
                 break;
             default:
                 log.warn(`Failed to patch GTK3 colors: ${output}`);
