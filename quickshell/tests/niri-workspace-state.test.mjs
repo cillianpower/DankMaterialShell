@@ -19,7 +19,11 @@ function service() {
         ],
         allWorkspaces: [],
         lastFocusedWindowId: 10,
-        updateCurrentOutputWorkspaces() {}
+        updateCurrentOutputWorkspaces() {},
+        // the fork's focus motion (Common/FocusMotion.js) is covered by focus-motion.test.mjs
+        FocusMotion: { windowFocused() {}, workspaceFocused() {} },
+        _focusMotionTracker: null,
+        publishFocusMotion() {}
     });
     context.root = context;
     // Execute the actual JS event handlers with their QML property storage mocked.
