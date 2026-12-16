@@ -2235,6 +2235,16 @@ Singleton {
         return colors;
     }
 
+    // gtk 3's adw-gtk3 pair follows light and dark without matugen's gtk colours too (light mode from the wallpaper,
+    // the dark mode toggle); refreshGtkTheme leaves any other theme alone
+    Connections {
+        target: typeof SessionData !== "undefined" ? SessionData : null
+        function onIsLightModeChanged() {
+            if (!SettingsData.matugenTemplateGtk)
+                root.refreshGtkTheme(false, false);
+        }
+    }
+
     // A user who picked another gtk-theme keeps it; only the explicit apply claims it.
     function refreshGtkTheme(colorsChanged, claimTheme) {
         const isLight = (typeof SessionData !== "undefined" && SessionData.isLightMode);
